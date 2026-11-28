@@ -113,3 +113,9 @@ test("the complete Flow example of the authoring guide is public and says that t
   assert.match(section, /const _flow = \{[^}\n]*accessibility: "public"/);
   assert.match(section, /private/);
 });
+
+test("the expressions guide says that round works on the decimal as written", () => {
+  const text = guide("authoring/expressions.md");
+  assert.match(text, /round\(1\.005, 2\)` is 1\.01/);
+  assert.match(text, /half away from zero/);
+});
