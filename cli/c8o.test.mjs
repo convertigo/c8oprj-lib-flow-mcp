@@ -73,6 +73,8 @@ function answer(name, args) {
   if (name === "flow-source-sync") {
     if (args.dryRun) return { content: [{ type: "text", text: "No changed source since the last sync." }],
       structuredContent: { ok: true, dryRun: true, results: [], summary: { checked: 0, applied: 0, refused: 0, rewritten: 0 } } };
+    if (args.project === "Nothing") return { isError: true, content: [], structuredContent: { ok: false, dryRun: false,
+      summary: { checked: 1, applied: 0, refused: 1, rewritten: 0 }, results: [SYNC.structuredContent.results[3]] } };
     return SYNC;
   }
   if (name === "code-run" && args.name === "drafts") return { content: [], structuredContent: { ok: true, qname: "P.drafts", result: 1,
@@ -541,6 +543,84 @@ test("call: an unavailable requestable in an existing named session suggests sig
   r = await c8o(["call", "new_flow", "--json"], plain);
   assert.equal(r.code, 1);
   assert.equal(r.err, hint.replace(" --as reviewer", ""));
+});
+
+// A server session keeps, per context, the project copy of its first call: after a sync that saved, c8o names a new one.
+const lastApp = () => appCalls[appCalls.length - 1];
+
+test("call after a sync that saved: a new __context, the same for the next calls, another one after the next sync", async () => {
+  const env = { TMPDIR: freshTmp() };
+  assert.equal((await c8o(["call", "login"], env)).code, 0);
+  assert.equal((await c8o(["sync"], env)).code, 1);  // the fixture saves 3 files and refuses 2
+  let r = await c8o(["call", "whoami", "n=1"], env);
+  assert.equal(r.code, 0, r.err);
+  const first = lastApp().form.__context;
+  assert.match(first, /^c8o-[\w-]+$/);
+  assert.deepEqual(lastApp().form, { __sequence: "whoami", n: "1", __context: first });
+  await c8o(["call", "whoami"], env);
+  assert.equal(lastApp().form.__context, first);
+  await c8o(["sync"], env);
+  await c8o(["call", "whoami"], env);
+  assert.match(lastApp().form.__context, /^c8o-[\w-]+$/);
+  assert.notEqual(lastApp().form.__context, first);
+  // a __context given by the caller is kept, and --anonymous has no context to leave
+  await c8o(["call", "whoami", "__context=mine"], env);
+  assert.equal(lastApp().form.__context, "mine");
+  await c8o(["call", "public", "--anonymous"], env);
+  assert.equal(Object.hasOwn(lastApp().form, "__context"), false);
+});
+
+test("call without a sync that saved: no __context (no sync, check, nothing saved, session opened after the sync)", async () => {
+  const env = { TMPDIR: freshTmp() };
+  assert.equal((await c8o(["call", "login"], env)).code, 0);
+  await c8o(["call", "whoami"], env);
+  assert.equal(Object.hasOwn(lastApp().form, "__context"), false);
+  await c8o(["check"], env);
+  await c8o(["sync", "--project", "Nothing"], env);
+  await c8o(["call", "whoami"], env);
+  assert.equal(Object.hasOwn(lastApp().form, "__context"), false);
+  await c8o(["call", "whoami", "--project", "Nothing"], env);
+  assert.equal(lastApp().url, "/app/Nothing/.json");
+  assert.equal(Object.hasOwn(lastApp().form, "__context"), false);
+  // the sync of P that saves: the session opened before it changes context, one opened after it does not
+  await c8o(["sync"], env);
+  await c8o(["call", "whoami"], env);
+  assert.match(lastApp().form.__context, /^c8o-/);
+  assert.equal((await c8o(["call", "login", "--as", "late"], env)).code, 0);
+  await c8o(["call", "whoami", "--as", "late"], env);
+  assert.equal(Object.hasOwn(lastApp().form, "__context"), false);
+});
+
+test("call in a new __context keeps the session's cookies", async () => {
+  const env = { TMPDIR: freshTmp() };
+  assert.equal((await c8o(["call", "login"], env)).code, 0);
+  await c8o(["call", "whoami"], env);
+  const cookie = lastApp().cookie;
+  assert.match(cookie, /^JSESSIONID=s\d+$/);
+  await c8o(["sync"], env);
+  const r = await c8o(["call", "whoami"], env);
+  assert.deepEqual(JSON.parse(r.out), { user: "manager" });  // still signed in
+  assert.match(lastApp().form.__context, /^c8o-/);
+  assert.equal(lastApp().cookie, cookie);
+  assert.equal((await c8o(["session", "show"], env)).out.trim(), "session cookies: JSESSIONID");
+  await c8o(["call", "whoami"], env);
+  assert.equal(lastApp().cookie, cookie);
+});
+
+test("call after a sync that saved: each named session has its context, in its own HTTP session", async () => {
+  const env = { TMPDIR: freshTmp() };
+  const seen = {};
+  for (const as of ["manager", "contributor"]) assert.equal((await c8o(["call", "login", "--as", as], env)).code, 0);
+  await c8o(["sync"], env);
+  for (const as of ["manager", "contributor", "manager"]) {
+    await c8o(["call", "whoami", "--as", as], env);
+    assert.match(lastApp().form.__context, /^c8o-/);
+    assert.match(lastApp().cookie, /^JSESSIONID=s\d+$/);
+    if (seen[as]) assert.deepEqual({ cookie: lastApp().cookie, context: lastApp().form.__context }, seen[as]);
+    seen[as] = { cookie: lastApp().cookie, context: lastApp().form.__context };
+  }
+  // the engine names a context <HTTP session>_<name>: two sessions never share one
+  assert.notEqual(seen.manager.cookie, seen.contributor.cookie);
 });
 
 test("session demo: accounts listed, a session opened without a password, an unknown account refused", async () => {

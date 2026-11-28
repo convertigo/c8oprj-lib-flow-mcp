@@ -34,7 +34,7 @@ never edit them.
      before your next edit.
    - `REFUSED`, then `path:line: severity CODE (block.property): message` and
      `fix:`: nothing was saved. Fix the file and sync again before running it:
-     `c8o run` reads the file on disk. A `c8o call` session keeps the synced project version from its first call.
+     `c8o run` reads the file on disk. `c8o call` keeps the last synced version.
    - `PENDING`: the file changed during the sync; sync it again.
    A Flow that uses a new block: sync them together; `check` does not see a
    block it has not saved.

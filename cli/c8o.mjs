@@ -2,7 +2,7 @@
 // c8o: command line for a Convertigo Flow project edited as files on disk (prototype).
 // A thin client of the Flow MCP endpoint in sources mode: each command is a tools/call (plus a cached tool list for
 // generic tools), printed as plain text. No dependency: Node 18+ (global fetch).
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { tmpdir, homedir, userInfo } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,8 @@ const COMMAND_USAGE = `  c8o check [path...]          validate the changed files
   c8o call <flow> [k=v...]     call a Flow over HTTP as a browser does (POST .json), in a session kept between calls
                                (cookie jar): sign in with the app's own sign-in Flow first; --as <name> keeps several
                                sessions (a manager, a contributor); --end ends the session with this call
+                               after a c8o sync that saved a file, a session calls in a new context (__context): it
+                               sees the change and stays signed in
                                --anonymous skips sending and saving cookies and defaults to __removeSession=true:
                                with --json, setCookie: [] proves that no session stayed; nothing to set in the Flow
                                --json prints status, received cookie names (setCookie), and body on stdout, including
@@ -373,12 +375,36 @@ function jarFile(cfg, name) {
   return join(privateDir(), "session-" + key + ".json");
 }
 
-// { cookies: {name: value}, paths: {name: path} } (0.4: a plain {name: value} map)
+// { cookies: {name: value}, paths: {name: path}, generations: {project: generation at the session's opening} }
+// (0.4: a plain {name: value} map)
 function readJar(file) {
   let j = {};
   try { j = JSON.parse(readFileSync(file, "utf8")) || {}; } catch { /* no session */ }
   if (typeof j !== "object") j = {};
-  return j.cookies && typeof j.cookies === "object" ? { cookies: j.cookies, paths: j.paths || {} } : { cookies: j, paths: {} };
+  return j.cookies && typeof j.cookies === "object" ? { cookies: j.cookies, paths: j.paths || {}, generations: j.generations || {} }
+    : { cookies: j, paths: {}, generations: {} };
+}
+
+// The generation of a project: changed by each c8o sync that saves a file. A server session keeps, per context, the
+// project copy of its first call (Engine.getDocument): a session opened before the current generation calls in a
+// context named after it (__context), which takes a new copy and keeps the HTTP session and its authentication.
+function generationFile(cfg, projectName) {
+  const key = createHash("sha256").update([cfg.app, projectName].join("\n")).digest("hex").slice(0, 16);
+  return join(privateDir(), "generation-" + key + ".json");
+}
+
+function readGeneration(cfg, projectName) {
+  try {
+    const id = JSON.parse(readFileSync(generationFile(cfg, projectName), "utf8")).id;
+    return typeof id === "string" && /^[\w-]+$/.test(id) ? id : "";
+  } catch { return ""; }
+}
+
+function newGeneration(cfg, projectName) {
+  // never the name of an earlier generation, even when the file was lost: a context of that name may still be open
+  const file = generationFile(cfg, projectName), tmp = file + "." + process.pid;
+  writeFileSync(tmp, JSON.stringify({ id: Date.now().toString(36) + "-" + randomBytes(3).toString("hex") }), { mode: 0o600 });
+  renameSync(tmp, file);
 }
 
 function writeJar(file, jar) {
@@ -397,6 +423,8 @@ async function appPost(cfg, file, form, target) {
   const headers = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json, */*" };
   const cookie = jar && Object.entries(jar.cookies).map(([k, v]) => k + "=" + v).join("; ");
   if (cookie) headers.Cookie = cookie;
+  // a session opened by this request starts with the current project version
+  else if (jar && cfg.project) jar.generations = { [cfg.project]: readGeneration(cfg, cfg.project) };
   let res;
   try {
     res = await fetch(target || cfg.app.replace(/\/$/, "") + "/" + encodeURIComponent(project(cfg, {})) + "/.json",
@@ -508,6 +536,8 @@ async function main(argv) {
       if (pos.length) args.paths = pos.map(p => p.replace(/^\.\//, "").replace(/^\/project\//, ""));
       if (flags.gateway) args.gateway = true;
       const data = await call(cfg, "flow-source-sync", args);
+      const saved = data?.result?.structuredContent?.results;
+      if (cmd === "sync" && Array.isArray(saved) && saved.some(e => e.applied && !failed(e.response))) newGeneration(cfg, args.project);
       const r = renderSync(data, cmd === "check");
       if (flags.json) json(data); else emit(process.stdout, r.text);
       return r.bad || failed(data) ? 1 : 0;
@@ -534,7 +564,14 @@ async function main(argv) {
         form[k] = v !== null && typeof v === "object" ? JSON.stringify(v) : String(v);
       if (flags.end || (flags.anonymous && !Object.hasOwn(form, "__removeSession"))) form.__removeSession = "true";
       const file = flags.anonymous ? null : jarFile(cfg, flags.as);
-      const r = await appPost(Object.assign({}, cfg, { project: project(cfg, flags) }), file, form);
+      const projectName = project(cfg, flags);
+      if (file && !Object.hasOwn(form, "__context")) {
+        // The former context is left to its timeout: __removeContext removes the context of its own request only,
+        // so closing it would need one more run of a Flow in it.
+        const jar = readJar(file), generation = readGeneration(cfg, projectName);
+        if (generation && Object.keys(jar.cookies).length && jar.generations[projectName] !== generation) form.__context = "c8o-" + generation;
+      }
+      const r = await appPost(Object.assign({}, cfg, { project: projectName }), file, form);
       if (file && flags.end) writeJar(file, { cookies: {}, paths: {} });
       let body = r.text, output = r.text, bad = r.status >= 400;
       try {
