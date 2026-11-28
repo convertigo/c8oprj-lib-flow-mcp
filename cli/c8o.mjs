@@ -36,11 +36,11 @@ const COMMAND_USAGE = `  c8o check [path...]          validate the changed files
   c8o block <ns.name>          contract of a block (library or project)
   c8o blocks [word]            list matching blocks; --namespace <ns> filters the catalog
   c8o guide [path|uri]         a guide as the engine serves it (default: start, with the tree of guides; aliases
-                               and flow://lib/... resolved); the plain files are in /c8o/guide
+                               and flow://lib/... resolved); a file path .../guide/<path>.md reads that guide
   c8o tools [word]             list the engine tools
   c8o skill [--install <dir>]  the skill of this command, as this engine serves it; --install writes
                                <dir>/convertigo-flow-cli/SKILL.md (a skills folder: ~/.codex/skills, ~/.claude/skills...)
-  c8o version                 print the CLI version (also available as --version)
+  c8o version                  print the CLI version, then the engine's when one is configured (--version: the CLI)
   c8o help <command or tool>   usage of a local command or arguments of an engine tool
   c8o <tool> [k=v | k:=json]   call any tool of c8o tools; the project is added when the tool takes one`;
 const USAGE = `c8o ${VERSION}: edit the project files, then check, sync, run and view them.
@@ -81,7 +81,7 @@ function config() {
     try { cfg = JSON.parse(readFileSync(f, "utf8")); break; } catch { /* next */ }
   }
   const url = process.env.C8O_URL || cfg.url;
-  if (!url) throw new Usage("No endpoint: set C8O_URL or write /c8o/c8o.json {\"url\":..., \"project\":...}.");
+  if (!url) throw new Usage("No endpoint: set C8O_URL or write " + CONFIG_FILES + " {\"url\":..., \"project\":...}.");
   let token = "";
   const tokenFile = process.env.C8O_TOKEN_FILE || cfg.tokenFile;
   if (tokenFile) token = readFileSync(tokenFile, "utf8").trim();
@@ -91,7 +91,30 @@ function config() {
     : /\/flow\/?$/.test(url) ? url.replace(/\/flow\/?$/, "/app") : "");
   // where the browser reaches the server (c8o session cookie): configured, or the app's own server
   const browser = process.env.C8O_BROWSER_URL || cfg.browser || (/\/projects\/?$/.test(app) ? app : "");
-  return { url, app, browser, demo: cfg.demo || "", project: process.env.C8O_PROJECT || cfg.project || "", token };
+  // headers a host adds to each call of the engine (conversation, viewer port, provider...): "headers" of the file,
+  // C8O_HEADERS (a JSON object) over them
+  const headers = { ...headerMap(cfg.headers, "\"headers\" of the configuration"), ...headerMap(process.env.C8O_HEADERS, "C8O_HEADERS") };
+  return { url, app, browser, demo: cfg.demo || "", project: process.env.C8O_PROJECT || cfg.project || "", token, headers };
+}
+
+const CONFIG_FILES = "a configuration file (C8O_CONFIG, /c8o/c8o.json or ~/.c8o.json)";
+// The CLI's own headers: the source mode, the log switch and the token of a host are not replaced.
+const OWN_HEADERS = new Set(["content-type", "accept", "authorization", "x-convertigo-source-mode", "x-convertigo-no-log"]);
+function headerMap(value, origin) {
+  if (value === undefined || value === null || value === "") return {};
+  let map = value;
+  if (typeof value === "string") {
+    try { map = JSON.parse(value); } catch { map = null; }
+  }
+  if (!map || typeof map !== "object" || Array.isArray(map)) throw new Usage(origin + " needs a JSON object of header names and texts.");
+  const out = {};
+  for (const [name, text] of Object.entries(map)) {
+    if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name) || !["string", "number", "boolean"].includes(typeof text) || /[\r\n\0]/.test(String(text))) {
+      throw new Usage(origin + ": " + name + " needs a header name and a text on one line.");
+    }
+    if (!OWN_HEADERS.has(name.toLowerCase())) out[name] = String(text);
+  }
+  return out;
 }
 
 function parseArgs(argv, spec) {
@@ -141,7 +164,7 @@ let rpcId = 0;
 async function rpc(cfg, method, params) {
   const url = new URL(cfg.url);
   url.searchParams.set("jsonOnly", "true");
-  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+  const headers = { ...cfg.headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream",
     "X-Convertigo-Source-Mode": "sources", "X-Convertigo-No-Log": "true" };
   if (cfg.token) headers.Authorization = "Bearer " + cfg.token;
   const id = ++rpcId;
@@ -165,7 +188,8 @@ async function rpc(cfg, method, params) {
 
 // The tools: the default list and the ones behind tools-more, cached per endpoint, project and identity.
 function cachePath(cfg) {
-  const key = createHash("sha256").update([cfg.url, cfg.project, cfg.token].join("\n")).digest("hex").slice(0, 16);
+  const key = createHash("sha256").update([cfg.url, cfg.project, cfg.token, JSON.stringify(Object.entries(cfg.headers || {}).sort())].join("\n"))
+    .digest("hex").slice(0, 16);
   const dir = join(tmpdir(), "c8o-" + userInfo().uid);
   return { dir, file: join(dir, "tools-" + key + ".json") };
 }
@@ -418,7 +442,7 @@ function demoUrl(cfg) {
 }
 
 async function appPost(cfg, file, form, target) {
-  if (!cfg.app && !target) throw new Usage("No HTTP endpoint of the project: set C8O_APP_URL or \"app\" in /c8o/c8o.json.");
+  if (!cfg.app && !target) throw new Usage("No HTTP endpoint of the project: set C8O_APP_URL or \"app\" in " + CONFIG_FILES + ".");
   const jar = file ? readJar(file) : null;
   const headers = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json, */*" };
   const cookie = jar && Object.entries(jar.cookies).map(([k, v]) => k + "=" + v).join("; ");
@@ -517,7 +541,17 @@ function typedValue(key, value, type) {
 async function main(argv) {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === "-h" || cmd === "--help" || (cmd === "help" && !rest.length)) { emit(process.stdout, USAGE); return 0; }
-  if (cmd === "--version" || cmd === "version") { emit(process.stdout, VERSION); return 0; }
+  if (cmd === "--version") { emit(process.stdout, VERSION); return 0; }
+  if (cmd === "version") {
+    emit(process.stdout, VERSION);
+    let cfg;
+    try { cfg = config(); } catch (e) { if (e instanceof Usage) return 0; throw e; }  // no endpoint: the CLI alone
+    const init = await rpc(cfg, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "c8o", version: VERSION } });
+    const info = init.result?.serverInfo;
+    if (!info?.version) throw new Protocol("The engine did not give its version" + (init.error?.message ? ": " + init.error.message : "."));
+    emit(process.stdout, "engine " + (info.name || "") + " " + info.version);
+    return 0;
+  }
   const { pos, kv, flags, plainKeys } = parseArgs(rest, COMMANDS[cmd] || GENERIC);
   const json = data => emit(process.stdout, JSON.stringify(data?.result ?? data, null, 2));
   if (cmd === "help" && Object.hasOwn(COMMANDS, pos[0])) {

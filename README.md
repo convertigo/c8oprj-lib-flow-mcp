@@ -707,5 +707,8 @@ added when the tool takes one, a `tools-more` tool called through it. Options ar
 checked per command before any call. Exit code: 0 ok, 1 refused, pending or
 failed, 2 usage, connection or protocol error (`set -o pipefail` in a pipe).
 The endpoint and the project come from `C8O_URL`/`C8O_PROJECT` or
-`/c8o/c8o.json`; a bearer token only from a file (`C8O_TOKEN_FILE`), masked in
-any output; redirects are refused. Tests: `node --test cli/c8o.test.mjs`.
+a configuration file (`C8O_CONFIG`, `/c8o/c8o.json`, `~/.c8o.json`); a bearer token only from a file (`C8O_TOKEN_FILE`), masked in
+any output; redirects are refused. A host adds its headers to each call of the engine (conversation, viewer port,
+provider) with `headers` in that file or `C8O_HEADERS` (a JSON object, over the file's); the source mode, the log switch
+and the token stay the CLI's. `c8o version` prints the CLI version, then the engine's (`--version`: the CLI alone).
+Tests: `node --test cli/c8o.test.mjs`.

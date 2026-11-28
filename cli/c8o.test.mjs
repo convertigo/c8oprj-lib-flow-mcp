@@ -164,7 +164,9 @@ async function startServer() {
       calls.push({ url: req.url, headers: req.headers, body: m });
       if (m.params?.arguments?.name === "broken") { res.statusCode = 500; res.end("<html>oops</html>"); return; }
       if (m.params?.arguments?.name === "both") { res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: {}, error: { code: 1 } })); return; }
-      const result = m.method === "tools/list" ? { tools: TOOLS } : answer(m.params.name, m.params.arguments);
+      const result = m.method === "tools/list" ? { tools: TOOLS }
+        : m.method === "initialize" ? { protocolVersion: "2025-06-18", serverInfo: { name: "convertigo-flow-mcp", version: "9.9.9" }, capabilities: {} }
+        : answer(m.params.name, m.params.arguments);
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }));
     });
@@ -673,6 +675,48 @@ test("the tool list is cached per user and identity", async () => {
   const n = calls.filter(c => c.body.method === "tools/list").length;
   await c8o(["scheduler-list"], { TMPDIR: tmp });
   assert.equal(calls.filter(c => c.body.method === "tools/list").length, n);
+});
+
+test("headers of a host: the file's, C8O_HEADERS over them, on each engine call; the CLI's own are kept", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "c8o-cfg-")), file = join(dir, "c8o.json");
+  writeFileSync(file, JSON.stringify({ project: "P", headers: { "X-Convertigo-Conversation-Id": "conv-file",
+    "X-Convertigo-Viewer-Debug-Port": 9333, "x-convertigo-source-mode": "full", "X-Convertigo-No-Log": "false" } }));
+  let r = await c8o(["view"], { C8O_CONFIG: file, C8O_HEADERS: JSON.stringify({ "X-Convertigo-Conversation-Id": "conv-env" }) });
+  assert.equal(r.code, 0, r.err);
+  const sent = last().headers;
+  assert.equal(sent["x-convertigo-conversation-id"], "conv-env");
+  assert.equal(sent["x-convertigo-viewer-debug-port"], "9333");
+  assert.equal(sent["x-convertigo-source-mode"], "sources");
+  assert.equal(sent["x-convertigo-no-log"], "true");
+  // the tool list depends on them (profile, tool set): another cache entry
+  const tmp = freshTmp();
+  await c8o(["tools"], { TMPDIR: tmp, C8O_HEADERS: JSON.stringify({ "X-Convertigo-Agent-Profile": "a" }) });
+  const n = calls.filter(c => c.body.method === "tools/list").length;
+  await c8o(["tools"], { TMPDIR: tmp, C8O_HEADERS: JSON.stringify({ "X-Convertigo-Agent-Profile": "b" }) });
+  assert.equal(calls.filter(c => c.body.method === "tools/list").length, n + 1);
+  for (const bad of ["[1]", "{not json", JSON.stringify({ "Bad Name": "x" }), JSON.stringify({ "X-A": "one\ntwo" }), JSON.stringify({ "X-A": {} })]) {
+    r = await c8o(["view"], { C8O_HEADERS: bad });
+    assert.equal(r.code, 2, bad);
+    assert.match(r.err, /C8O_HEADERS/, bad);
+  }
+});
+
+test("version: the CLI alone without an endpoint, then the engine's; --version is the CLI's", async () => {
+  let r = await c8o(["version"], { C8O_URL: "" });
+  assert.equal(r.code, 0);
+  assert.equal(r.out, "0.6.0\n");
+  const before = calls.length;
+  r = await c8o(["--version"]);
+  assert.equal(r.out, "0.6.0\n");
+  assert.equal(calls.length, before, "--version calls nothing");
+  r = await c8o(["version"]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(r.out.trim().split("\n"), ["0.6.0", "engine convertigo-flow-mcp 9.9.9"]);
+  assert.equal(last().body.method, "initialize");
+  r = await c8o(["version"], { C8O_URL: "http://127.0.0.1:9/flow" });
+  assert.equal(r.code, 2);
+  assert.equal(r.out, "0.6.0\n");
+  assert.match(r.err, /Cannot reach the engine/);
 });
 
 test("token file: sent as a bearer header, masked in any output", async () => {
