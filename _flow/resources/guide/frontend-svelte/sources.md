@@ -86,6 +86,20 @@ contracts. Syntax errors include Svelte's message, code, line and column.
 A mechanical correction is offered as `error.details.proposedPatch.edits`;
 apply it to the submitted text and retry. No syntax repair is saved silently.
 
+A page source is Svelte, within Flow's markup contract: the HTML below and
+these SVG elements create native elements, with their attributes (`viewBox`,
+`transform`, `stroke-width`…): `svg`, `g`, `defs`, `symbol`, `use`, `title`,
+`desc`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`, `rect`,
+`text`, `tspan`, `textPath`, `linearGradient`, `radialGradient`, `stop`,
+`clipPath`, `mask`, `pattern`, `marker`, `image`, `foreignObject`, `switch`,
+`filter`, `feBlend`, `feColorMatrix`, `feComposite`, `feFlood`,
+`feGaussianBlur`, `feMerge`, `feMergeNode`, `feOffset`, `feDropShadow`,
+`animate` and `animateTransform`. Another element is refused with
+`FLOW_SOURCE_NODE_UNSUPPORTED`, even when Svelte compiles it: free Svelte goes
+in a Svelte UI block (`flow://guide/frontend-svelte/components`), a widget
+whose declared props and events are its whole interface with Flow, never a
+piece of the application.
+
 Inside `Structure` and visible content slots, ordinary HTML (`p`, `div`,
 headings, `span`, lists, links, images, sections, `strong`, `em`, `br` and
 form controls) creates native elements. Text and `{expression}` stay inline.

@@ -127,3 +127,20 @@ test("the expressions guide says that round works on the decimal as written", ()
   assert.match(text, /round\(1\.005, 2\)` is 1\.01/);
   assert.match(text, /half away from zero/);
 });
+
+test("the sources guide names the SVG elements of the markup contract, and the refusal of the others", () => {
+  // Tigo test of 30/11: the agent read four guides to learn whether <svg> was accepted, and none said it; a review of
+  // 01/12: "the SVG that Svelte compiles" promised more than the contract (feTurbulence is refused)
+  const text = guide("frontend-svelte/sources.md").replace(/\s+/g, " ");
+  assert.match(text, /A page source is Svelte, within Flow's markup contract: the HTML below and these SVG elements create native elements/);
+  // Nicolas, 01/12: what is outside the contract is a component of its own, with a clean interface for Flow
+  assert.match(text, /Another element is refused with `FLOW_SOURCE_NODE_UNSUPPORTED`, even when Svelte compiles it: free Svelte goes in a Svelte UI block \(`flow:\/\/guide\/frontend-svelte\/components`\), a widget whose declared props and events are its whole interface with Flow, never a piece of the application\./);
+  assert.match(guide("frontend-svelte/components.md"), /\*\*Svelte UI block:\*\* Svelte code described by an `export const _meta` header/);
+  // the list is the provider's own (nativeMarkup.ts svgTags), element for element
+  const markup = readFileSync(join(process.env.FLOW_FRONTBUILDER_RESOURCE_ROOT || join(__dirname, "../../lib_flow_frontbuilder_svelte/_flow/frontbuilder/svelte"),
+    "src-builder/nativeMarkup.ts"), "utf8");
+  const svgTags = markup.match(/svgTags = new Set\(\(([\s\S]*?)\)\.split/)[1].match(/'([^']*)'/g).join("").replace(/'/g, "").trim().split(/\s+/);
+  const paragraph = text.split("A page source is Svelte, within")[1].split("FLOW_SOURCE_NODE_UNSUPPORTED")[0];
+  const named = paragraph.split("(`viewBox`")[1].split("):")[1].match(/`(\w+)`/g).map(tag => tag.replace(/`/g, ""));
+  assert.deepEqual(named, svgTags);
+});
