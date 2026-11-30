@@ -43,6 +43,14 @@ try {
 	assert(table.eventDescriptions && /zero-based/.test(table.eventDescriptions.OnChange || ""),
 		"DataTable gives what OnChange gives: " + JSON.stringify(table.eventDescriptions));
 	var got = call("code-get", Object.assign({ sourceFile: sourceFile, contractBlocks: ["DataTable"] }, base));
+	// A component the palette ranks after five other matches is found by its exact tag: Text came after Badge, Combobox,
+	// EmptyState, Input and SearchField, and flow-block-get Text answered UNKNOWN_BLOCK (Tigo test of 30/11).
+	var text = call("flow-block-get", Object.assign({ name: "Text" }, base));
+	assert(text.ok === true && text.kind === "frontendWidget" && text.frontendWidget && text.frontendWidget.id === "svelte.text" &&
+		text.frontendWidget.properties.text && text.frontendWidget.properties.text.type,
+		"Text answers its component contract: " + JSON.stringify(text).substring(0, 600));
+	var card = call("flow-block-get", Object.assign({ name: "Card" }, base)).frontendWidget;
+	assert(card && card.tag === "Card" && card.slots.length, "a container answers its contract and its slots: " + JSON.stringify(card).substring(0, 400));
 
 	// The call the hint gives, with the Structure parentPath of the page, returns the contract of the widget.
 	var tree = call("authoring-tree", Object.assign({ maxDepth: 6 }, base));

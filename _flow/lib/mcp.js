@@ -4853,10 +4853,17 @@
 	}
 
 	// The widget of the Svelte catalog of the project (svelte.linkButton) named exactly by a capitalized name, or null:
-	// it is read with authoring-palette, the frontend catalog, never with flow-block-get.
+	// it is read with authoring-palette, the frontend catalog, never with flow-block-get. The tag is looked up in the whole
+	// catalog first: the palette answers its five first matches only, and Text came after Badge, Combobox and the other
+	// widgets whose label or description says text (Tigo test of 30/11).
 	function frontendCatalogWidget(ctx, request, name) {
 		var project = String(toolArguments(request).project || "");
 		if (!ctx || !project || !/^[A-Z][A-Za-z0-9]*$/.test(name)) return null;
+		var item = frontendContractItem(ctx, request, name);
+		if (item && /^[\w$-]+\.[\w$.-]+$/.test(String(item.id || ""))) {
+			return { id: String(item.id), tag: name, label: String(item.label || item.name || ""),
+				description: String(item.description || ""), item: item };
+		}
 		try {
 			var asked = copyJson(toolArguments(request));
 			delete asked.name;
@@ -4874,7 +4881,8 @@
 	// The contract of a widget of the Svelte catalog of the project: its properties (type, default, description), events and
 	// slots, the named snippets included (Cell2, Toolbar of EntityTable), each with the values it receives. null when the
 	// catalog cannot be read.
-	function frontendWidgetContract(ctx, request, widget) {
+	// The item of the Svelte catalog contract of the project whose tag is exactly this one, or null.
+	function frontendContractItem(ctx, request, tag) {
 		try {
 			var asked = copyJson(toolArguments(request));
 			delete asked.name;
@@ -4883,9 +4891,17 @@
 			var source = { projectDir: String(args.projectDir), surface: "frontend", builder: "svelte" };
 			if (args.engineSource !== undefined) source.engineSource = args.engineSource;
 			var contract = ctx.authoringContractSource(source) || {};
-			var item = (contract.items || []).filter(function (candidate) {
-				return candidate && String(candidate.tag || candidate.insert && candidate.insert.tag || "") === widget.tag;
-			})[0];
+			return (contract.items || []).filter(function (candidate) {
+				return candidate && String(candidate.tag || candidate.insert && candidate.insert.tag || "") === tag;
+			})[0] || null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function frontendWidgetContract(ctx, request, widget) {
+		try {
+			var item = widget.item || frontendContractItem(ctx, request, widget.tag);
 			if (!item) return null;
 			var properties = {};
 			Object.keys(item.properties || {}).forEach(function (name) {
