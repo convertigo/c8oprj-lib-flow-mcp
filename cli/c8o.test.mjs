@@ -3,7 +3,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -180,10 +180,11 @@ async function startServer() {
 after(() => server?.close());
 
 const freshTmp = () => mkdtempSync(join(tmpdir(), "c8o-tmp-"));
-async function c8o(args, env = {}) {
+// cwd: a fresh folder by default, in no project (the repository is one: c8o would take lib_flow_mcp from it)
+async function c8o(args, env = {}, cwd = freshTmp()) {
   if (env.C8O_URL !== "") await (serverReady ??= startServer());
   return new Promise(resolve => {
-    const p = spawn(process.execPath, [C8O, ...args], { env: { PATH: process.env.PATH, HOME: mkdtempSync(join(tmpdir(), "c8o-home-")),
+    const p = spawn(process.execPath, [C8O, ...args], { cwd, env: { PATH: process.env.PATH, HOME: mkdtempSync(join(tmpdir(), "c8o-home-")),
       TMPDIR: freshTmp(), C8O_URL: url, C8O_PROJECT: "P", C8O_CONFIG: "/nonexistent", ...env } });
     let out = "", err = "";
     p.stdout.on("data", d => out += d); p.stderr.on("data", d => err += d);
@@ -197,7 +198,7 @@ test("help needs no endpoint", async () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /c8o check \[path\.\.\.\]/);
   assert.match(r.out, /2 usage, connection or protocol error/);
-  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.6.0");
+  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.7.0");
 });
 
 test("help lists each local command and its options without an endpoint", async () => {
@@ -704,18 +705,18 @@ test("headers of a host: the file's, C8O_HEADERS over them, on each engine call;
 test("version: the CLI alone without an endpoint, then the engine's; --version is the CLI's", async () => {
   let r = await c8o(["version"], { C8O_URL: "" });
   assert.equal(r.code, 0);
-  assert.equal(r.out, "0.6.0\n");
+  assert.equal(r.out, "0.7.0\n");
   const before = calls.length;
   r = await c8o(["--version"]);
-  assert.equal(r.out, "0.6.0\n");
+  assert.equal(r.out, "0.7.0\n");
   assert.equal(calls.length, before, "--version calls nothing");
   r = await c8o(["version"]);
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(r.out.trim().split("\n"), ["0.6.0", "engine convertigo-flow-mcp 9.9.9"]);
+  assert.deepEqual(r.out.trim().split("\n"), ["0.7.0", "engine convertigo-flow-mcp 9.9.9"]);
   assert.equal(last().body.method, "initialize");
   r = await c8o(["version"], { C8O_URL: "http://127.0.0.1:9/flow" });
   assert.equal(r.code, 2);
-  assert.equal(r.out, "0.6.0\n");
+  assert.equal(r.out, "0.7.0\n");
   assert.match(r.err, /Cannot reach the engine/);
 });
 
@@ -739,4 +740,56 @@ test("connection refused and protocol errors: exit 2 with a short message", asyn
   assert.match(r.err, /^c8o: No JSON-RPC answer from the engine \(HTTP 500\)/);
   r = await c8o(["run", "both"]);
   assert.equal(r.code, 2);
+});
+
+// A host such as Tigo runs its agent in the workspace, not in a project, and gives it its MCP token in a variable.
+function workspace() {
+  const ws = mkdtempSync(join(tmpdir(), "c8o-ws-"));
+  for (const name of ["Demo", "Other"]) {
+    mkdirSync(join(ws, name, "_flow", "flows"), { recursive: true });
+    writeFileSync(join(ws, name, "c8oProject.yaml"), "convertigo: 8.5.0.m006\n\u2193" + name + " [core.Project]:\n  version: 1.0.0\n");
+  }
+  return ws;
+}
+
+test("sync from the workspace: the project of each file, its path in that project", async () => {
+  const ws = workspace();
+  // the fake engine answers a sync with a refused file (exit 1): what matters here is what c8o sent
+  let r = await c8o(["sync", "Demo/_flow/flows/a.flow.js", join(ws, "Demo", "_flow", "data", "model.yaml")], {}, ws);
+  assert.notEqual(r.code, 2, r.err);
+  assert.deepEqual(last().body.params.arguments,
+    { project: "Demo", dryRun: false, paths: ["_flow/flows/a.flow.js", "_flow/data/model.yaml"] });
+  // from inside the project, a relative path is the same file
+  r = await c8o(["check", "a.flow.js"], {}, join(ws, "Demo", "_flow", "flows"));
+  assert.deepEqual(last().body.params.arguments, { project: "Demo", dryRun: true, paths: ["_flow/flows/a.flow.js"] });
+  const n = calls.length;
+  for (const bad of [["sync", "Demo/_flow/flows/a.flow.js", "Other/_flow/flows/b.flow.js"],
+    ["sync", "Demo/_flow/flows/a.flow.js", "--project", "Other"], ["sync", join(tmpdir(), "nowhere", "a.flow.js")]]) {
+    r = await c8o(bad, {}, ws);
+    assert.equal(r.code, 2, bad.join(" "));
+  }
+  assert.match(r.err, /is in no project/);
+  assert.equal(calls.length, n, "a usage error never calls the engine");
+});
+
+test("run: the option, then C8O_PROJECT, then the project of the working directory", async () => {
+  const ws = workspace();
+  await c8o(["run", "hello"], { C8O_PROJECT: "" }, join(ws, "Other", "_flow"));
+  assert.equal(last().body.params.arguments.project, "Other");
+  await c8o(["run", "hello"], {}, join(ws, "Other", "_flow"));
+  assert.equal(last().body.params.arguments.project, "P");
+  const r = await c8o(["run", "hello"], { C8O_PROJECT: "" }, ws);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /No project/);
+});
+
+test("token variable of the host: sent as a bearer header before the token file, masked in any output", async () => {
+  const f = join(mkdtempSync(join(tmpdir(), "c8o-tok-")), "token");
+  writeFileSync(f, "file-value\n");
+  await c8o(["view"], { CONVERTIGO_MCP_TOKEN: "variable-value", C8O_TOKEN_FILE: f });
+  assert.equal(last().headers.authorization, "Bearer variable-value");
+  const r = await c8o(["echo-secret", "--json"], { CONVERTIGO_MCP_TOKEN: "variable-value" });
+  assert.doesNotMatch(r.out + r.err, /variable-value/);
+  await c8o(["view"], { CONVERTIGO_MCP_TOKEN: "", C8O_TOKEN_FILE: f });
+  assert.equal(last().headers.authorization, "Bearer file-value");
 });

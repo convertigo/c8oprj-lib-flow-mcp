@@ -1,6 +1,6 @@
 ---
 name: convertigo-flow-cli
-description: Build or change a Convertigo Flow project as files on disk with the c8o command, without an MCP client. Use when the working directory is a Flow project (_flow/flows, _flow/blocks, .flow.svelte pages) and c8o is on the PATH, to check, sync, run and view it, read its guides and call any engine tool.
+description: Build or change a Convertigo Flow project as files on disk with the c8o command, without an MCP client. Use on the files of a Flow project (_flow/flows, _flow/blocks, .flow.svelte pages) when c8o is on the PATH, to check, sync, run and view it, read its guides and call any engine tool.
 ---
 
 # Convertigo Flow with c8o

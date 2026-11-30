@@ -26,7 +26,9 @@ The expected Flow result is `{ "ok": true }`.
 With the `c8o` command instead of an MCP client, the same loop is `c8o sync`
 (`c8o check` for `dryRun: true`), `c8o run <Flow> k=v` for `code-run`, `c8o view`
 for `dev.sync`, and `c8o <tool> k=v` for any other tool this guide names
-(skill `convertigo-flow-cli`, `c8o skill`).
+(skill `convertigo-flow-cli`, `c8o skill`). A file belongs to the project of the
+`c8oProject.yaml` above it, from any working directory; the other commands take
+the project of the working directory, or `--project <name>`.
 
 The project files on disk are the truth. Read, search and edit them with your
 own file tools; then `flow-source-sync` checks each changed file with the

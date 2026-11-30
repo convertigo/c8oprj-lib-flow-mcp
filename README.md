@@ -706,9 +706,13 @@ other tool is `c8o <tool> k=v` (`k:=<json>` for a typed value), the project
 added when the tool takes one, a `tools-more` tool called through it. Options are
 checked per command before any call. Exit code: 0 ok, 1 refused, pending or
 failed, 2 usage, connection or protocol error (`set -o pipefail` in a pipe).
-The endpoint and the project come from `C8O_URL`/`C8O_PROJECT` or
-a configuration file (`C8O_CONFIG`, `/c8o/c8o.json`, `~/.c8o.json`); a bearer token only from a file (`C8O_TOKEN_FILE`), masked in
-any output; redirects are refused. A host adds its headers to each call of the engine (conversation, viewer port,
+The endpoint comes from `C8O_URL` or a configuration file (`C8O_CONFIG`, `/c8o/c8o.json`, `~/.c8o.json`). The bearer
+token is the host's variable `CONVERTIGO_MCP_TOKEN` (the one Tigo gives its agent and its MCP servers), else a file
+(`C8O_TOKEN_FILE` or `tokenFile`), masked in any output; redirects are refused. `check` and `sync` take each file in
+the project of the `c8oProject.yaml` above it, wherever the working directory is (Tigo's agent works in the
+workspace): the path sent is relative to that project, the files of one sync are in one project, and an absolute path
+in no project is refused. A relative path in no project, and the other commands, use `--project`, then `C8O_PROJECT`
+or `project` of the configuration, then the project of the working directory. A host adds its headers to each call of the engine (conversation, viewer port,
 provider) with `headers` in that file or `C8O_HEADERS` (a JSON object, over the file's); the source mode, the log switch
 and the token stay the CLI's. `c8o version` prints the CLI version, then the engine's (`--version`: the CLI alone).
-Tests: `node --test cli/c8o.test.mjs`.
+Tests: `node --test cli/c8o.test.mjs`, run by the suite (`tests/c8o-cli.cjs`).

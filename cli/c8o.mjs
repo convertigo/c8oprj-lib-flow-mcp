@@ -3,11 +3,11 @@
 // A thin client of the Flow MCP endpoint in sources mode: each command is a tools/call (plus a cached tool list for
 // generic tools), printed as plain text. No dependency: Node 18+ (global fetch).
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync, existsSync } from "node:fs";
 import { tmpdir, homedir, userInfo } from "node:os";
-import { join } from "node:path";
+import { join, resolve, dirname, relative, isAbsolute, sep } from "node:path";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 const COMMON_OPTIONS = "Options: --json (the whole result as JSON), --project <name>, -- (end of options).";
 const COMMAND_USAGE = `  c8o check [path...]          validate the changed files (or the given ones) without saving them
                                --gateway also checks the data model, if present
@@ -82,9 +82,11 @@ function config() {
   }
   const url = process.env.C8O_URL || cfg.url;
   if (!url) throw new Usage("No endpoint: set C8O_URL or write " + CONFIG_FILES + " {\"url\":..., \"project\":...}.");
-  let token = "";
+  // the token of the host: the variable it gives its agent and its MCP servers (Tigo: CONVERTIGO_MCP_TOKEN, renewed with
+  // the process), then the file of the configuration
+  let token = (process.env.CONVERTIGO_MCP_TOKEN || "").trim();
   const tokenFile = process.env.C8O_TOKEN_FILE || cfg.tokenFile;
-  if (tokenFile) token = readFileSync(tokenFile, "utf8").trim();
+  if (!token && tokenFile) token = readFileSync(tokenFile, "utf8").trim();
   // the project's own HTTP endpoint (c8o call): configured, or next to the MCP endpoint (.../api/flow-mcp -> .../projects,
   // the bench relay's /flow -> /app)
   const app = process.env.C8O_APP_URL || cfg.app || (/\/api\/flow-mcp\/?$/.test(url) ? url.replace(/\/api\/flow-mcp\/?$/, "/projects")
@@ -479,10 +481,43 @@ async function appPost(cfg, file, form, target) {
 
 // --- commands --------------------------------------------------------------------------------------------------------
 
+// The project of a directory: the c8oProject.yaml nearest above it, named by its "↓<name> [core.Project]" line.
+function projectOf(dir) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const file = join(d, "c8oProject.yaml");
+    if (existsSync(file)) {
+      const name = /^↓([^\s[]+) \[core\.Project\]/m.exec(readFileSync(file, "utf8").slice(0, 4096));
+      if (name) return { name: name[1], dir: d };
+    }
+    if (dirname(d) === d) return null;
+  }
+}
+
+// The option, then the configuration (C8O_PROJECT), then the project the working directory is in.
 function project(cfg, flags) {
-  const p = flags.project || cfg.project;
-  if (!p) throw new Usage("No project: add --project <name> or set C8O_PROJECT.");
+  const p = flags.project || cfg.project || projectOf(process.cwd())?.name;
+  if (!p) throw new Usage("No project: add --project <name>, set C8O_PROJECT, or work in the project's directory.");
   return p;
+}
+
+// The files of a check or a sync, as the engine reads them: relative to their project directory. A file in a project (a
+// c8oProject.yaml above it, wherever the working directory is) names that project: the files of one sync are in one
+// project, an explicit --project is the same. A relative path in no project is read in the project of the command, as
+// before (./ and the bench's /project/ removed); an absolute path in no project is refused.
+function sourcePaths(cfg, flags, pos) {
+  let owner = null;
+  const paths = pos.map(p => {
+    const found = projectOf(dirname(resolve(p)));
+    if (!found) {
+      if (isAbsolute(p) && !p.startsWith("/project/")) throw new Usage(p + " is in no project (no c8oProject.yaml above it).");
+      return p.replace(/^\.\//, "").replace(/^\/project\//, "");
+    }
+    if (owner && owner !== found.name) throw new Usage("One project per sync: " + owner + " and " + found.name + ".");
+    owner = found.name;
+    return relative(found.dir, resolve(p)).split(sep).join("/");
+  });
+  if (owner && flags.project && flags.project !== owner) throw new Usage(pos.join(" ") + " is in " + owner + ", not " + flags.project + ".");
+  return { project: owner || project(cfg, flags), paths };
 }
 
 function guideUri(arg) {
@@ -566,8 +601,9 @@ async function main(argv) {
   switch (cmd) {
     case "check":
     case "sync": {
-      const args = { project: project(cfg, flags), dryRun: cmd === "check" };
-      if (pos.length) args.paths = pos.map(p => p.replace(/^\.\//, "").replace(/^\/project\//, ""));
+      const files = sourcePaths(cfg, flags, pos);
+      const args = { project: files.project, dryRun: cmd === "check" };
+      if (pos.length) args.paths = files.paths;
       if (flags.gateway) args.gateway = true;
       const data = await call(cfg, "flow-source-sync", args);
       const saved = data?.result?.structuredContent?.results;
