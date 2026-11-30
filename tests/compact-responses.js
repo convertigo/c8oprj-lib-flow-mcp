@@ -63,8 +63,10 @@ fixtures.cases.forEach(function (fixture) {
 	} else if (fixture.tool === "flow-project-bootstrap") {
 		assert(compact.project === "Shop" && compact.created === true && compact.saved === true && /bootstrap again/.test(compact.next),
 			label + " keeps what was done: " + JSON.stringify(compact));
-		assert(compact.templateUrl === undefined && compact.projectDir === undefined && compact.ui === undefined && compact.force === undefined,
+		assert(compact.templateUrl === undefined && compact.ui === undefined && compact.force === undefined,
 			label + " drops the echo of its arguments: " + JSON.stringify(compact));
+		// where the project is: an agent working on files writes there (30/11)
+		assert(fixture.raw.projectDir && compact.projectDir === fixture.raw.projectDir, label + " names the project directory: " + JSON.stringify(compact));
 		assert(compact.demoLogin && compact.demoLogin.symbol === "Shop.demo.login" && compact.demoLogin.value === false && !compact.demoLogin.note,
 			label + " names the demo-login switch without its note: " + JSON.stringify(compact));
 		if (fixture.raw.ui) {

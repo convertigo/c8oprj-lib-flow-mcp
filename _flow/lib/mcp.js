@@ -4178,14 +4178,17 @@
 		};
 	}
 
-	// flow-project-bootstrap answers what changed and what to do next. The echo of the arguments, false flags, the engine
-	// and frontbuilder internals, absolute paths and the demo-login note (flow://guide/start) are in detail:"full".
+	// flow-project-bootstrap answers what changed, where the project is and what to do next: projectDir is where an agent
+	// working on files writes them (a Tigo agent searched for it with find, 30/11). The echo of the arguments, false flags,
+	// the engine and frontbuilder internals, the other absolute paths and the demo-login note (flow://guide/start) are in
+	// detail:"full".
 	function compactBootstrapToolValue(request, value) {
 		if (!value || typeof value !== "object" || value.error || value.ok === false || fullResponse(request)) {
 			return value;
 		}
 		var out = { ok: value.ok };
 		if (value.project) out.project = value.project;
+		if (value.projectDir) out.projectDir = value.projectDir;
 		["dryRun", "imported", "created", "existing", "configuredSvelte", "saved", "devStarting", "wouldImport", "wouldCreate", "wouldCustomize"].forEach(function (key) {
 			if (value[key] === true) out[key] = true;
 		});
