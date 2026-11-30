@@ -35,5 +35,6 @@ A refusal names its line, its code and the rewrite; the source is never rewritte
 | a regular expression literal in a lazy place (after && \|\| ??, in a list arrow, an argument, a while condition) or in another form | `FLOWSCRIPT_V3_PATTERN` | const m = text.match({ text: String(s), pattern: "p" }) before the statement, then m.matched |
 | { ...a } or Object.assign({}, …) in an argument or inside an expression | `FLOWSCRIPT_V3_SPREAD` | const merged = { ...a, k: v } in its own statement, then merged |
 | a field of a block call result read in a lazy place (after && \|\| ??, a branch of a ?: inside an expression, an argument, a list arrow, a while condition, a for…of list) | `FLOWSCRIPT_V3_CALL_RESULT` | const r = block({ … }) in its own statement, then r.field |
+| a block call as the value of a property of another block call or of a thrown object, except the select of list.map (run for each item) | `FLOWSCRIPT_V3_NESTED_CALL` | const v = value.toText({ … }) in its own statement, then text.trim({ text: v }) |
 | a write under a computed key elsewhere than on a local object or map (result[k], a loop item, a list item, a nested field, an input), groups[k].push(v) | `FLOWSCRIPT_V3_COMPUTED_WRITE` | const groups = {} then groups[k] = v, and result.groups = groups; groups[k] = groups[k].concat([v]) |
 <!-- /generated -->
