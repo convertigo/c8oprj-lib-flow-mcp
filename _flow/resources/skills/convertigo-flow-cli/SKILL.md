@@ -49,7 +49,8 @@ never edit them.
    Never guess passwords, create unrequested accounts or bypass authentication.
    If access fails, stop and report it.
    `c8o view` prints the viewer URL on its first line (it starts a stopped
-   viewer); then check the page in the browser. To see it as a session,
+   viewer); open it with Playwright `browser_navigate`, not
+   `mobile_builder_open` (NGX only). To see it as a session,
    `c8o session cookie --as <name>` prints its cookies: add them with
    `browser_run_code_unsafe`
    (`async (page) => { await page.context().addCookies(<cookies>); }`), then
