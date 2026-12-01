@@ -127,7 +127,9 @@ const _meta = {
 		"/build/",
 		""
 	].join("\n");
-	var GITATTRIBUTES = "* text=auto\n*.sh eol=lf\n";
+	// a new project only (createProject, and only when it has none): Git gives its text files LF on every platform,
+	// whatever core.autocrlf the machine has
+	var GITATTRIBUTES = "* text=auto eol=lf\n";
 	var ENGINE_QNAME = "lib_flow_engine.Engine";
 	var FRONTBUILDER_PROJECT = "lib_flow_frontbuilder_svelte";
 	var lastWorkspaceRoots = [];

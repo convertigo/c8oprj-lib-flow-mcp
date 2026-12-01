@@ -77,18 +77,23 @@ try {
 	// Without the engine on the classpath the enum is a JavaPackage named after it.
 	assert(/STANDARD\]?$/.test(loaded.yamlFormat), "and saved in the standard YAML format: " + loaded.yamlFormat);
 	assert(new java.io.File(dir, ".gitignore").isFile() && read(new java.io.File(dir, ".gitignore")).indexOf("/_private/") === 0, "a .gitignore");
-	assert(new java.io.File(dir, ".gitattributes").isFile(), "a .gitattributes");
+	assert(read(new java.io.File(dir, ".gitattributes")) === "* text=auto eol=lf\n", "a .gitattributes: LF text files on every platform");
+	// only createProject writes it: a bootstrap of an existing project never does
+	assert(source.split('".gitattributes"').length === 2 && source.indexOf('".gitattributes"') > source.indexOf("function createProject("),
+		"the .gitattributes is written by createProject only");
 	assert(!new java.io.File(dir, "_c8oProject").exists() && !new java.io.File(dir, "index.html").exists(), "no template file");
 
 	// force: the existing project is replaced in its own folder, after a backup
 	calls.length = 0;
 	FileUtils.writeStringToFile(new java.io.File(dir, ".gitignore"), "kept\n", "UTF-8");
+	FileUtils.writeStringToFile(new java.io.File(dir, ".gitattributes"), "* text=auto\n", "UTF-8");
 	var existing = { getDirPath: function () { return String(dir.getAbsolutePath()); } };
 	block._create(engine, "NewFlowApp", existing);
 	assert(calls.length === 2 && calls[0].op === "delete" && calls[0].name === "NewFlowApp", "force deletes the existing project first");
 	assert(calls[0].options.join(",") === "createBackup,preserveEclipse,preserveVCS", "with a backup, keeping Eclipse and VCS metadata: " + calls[0].options);
 	assert(calls[1].op === "import" && calls[1].file === String(new java.io.File(dir, "c8oProject.yaml").getAbsolutePath()), "then creates it again in its folder");
 	assert(read(new java.io.File(dir, ".gitignore")) === "kept\n", "a file the project already had is kept");
+	assert(read(new java.io.File(dir, ".gitattributes")) === "* text=auto\n", "and its .gitattributes is never replaced");
 
 	// an engine that loads nothing is an error, not a silent success
 	engine.theApp.databaseObjectsManager.importProject = function () { return null; };
