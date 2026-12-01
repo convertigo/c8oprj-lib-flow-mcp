@@ -51,6 +51,10 @@ fields in that form (tokens `dd`, `d`, `MM`, `M`, `yyyy`, `yy`, separated by `/`
 `.`, `-` or a space); ISO stays the default, timestamps stay ISO, and any other
 pattern is refused before the export (`ENTITY_EXPORT_INVALID`).
 
+`enumLabels: true` writes the label of each enum value instead of its code
+(« À suivre » for `aRelancer`; the code when the value has no label); the code
+stays the default.
+
 The result has `{content, filename, mimeType, rowCount, byteCount, bom, complete}`.
 CSV uses semicolons, UTF-8 BOM, CRLF records and doubled quotes. Headers and cells
 starting with `=`, `+`, `-`, `@` (including after whitespace), tab, CR or LF receive

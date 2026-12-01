@@ -144,3 +144,11 @@ test("the sources guide names the SVG elements of the markup contract, and the r
   const named = paragraph.split("(`viewBox`")[1].split("):")[1].match(/`(\w+)`/g).map(tag => tag.replace(/`/g, ""));
   assert.deepEqual(named, svgTags);
 });
+
+// PCA bricks of 01/12, lib_flow_entity 0.5.5: the export writes enum labels on request, and a test fixes the day of the rules.
+test("the entity guides say enumLabels for an export and config.entities.today for a test at a fixed date", () => {
+  assert.match(guide("entities/exports.md"), /`enumLabels: true` writes the label of each enum value instead of its code/);
+  const format = guide("entities/model/format.md");
+  assert.match(format, /For a test at a fixed date, `today: "2024-03-20"` under `config\.entities` in `_flow\/engine\.yaml` is the day the entity rules compare with/);
+  assert.match(format, /Remove it after the test: without it, each rule reads the clock of its time zone\./);
+});

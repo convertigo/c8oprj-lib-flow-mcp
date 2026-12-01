@@ -62,6 +62,11 @@ For `Échéance`, months are applied before calendar days; business days are
 unsupported. `inclusive: true` includes the deadline day; no reference means
 already due. Queue and alert recipe: `flow://guide/entities/widgets/deadlines`.
 
+For a test at a fixed date, `today: "2024-03-20"` under `config.entities` in
+`_flow/engine.yaml` is the day the entity rules compare with (`Échéance` status
+in saves, reads, lists and filters; `notFuture`). Remove it after the test:
+without it, each rule reads the clock of its time zone.
+
 **Natural key.** An entity may declare a natural identity, such as
 `"identity": ["email"]` with a `string` field: `entity.read`, `entity.delete`
 and `entity.save` with `key: {email}` (an update, never an upsert) use it.
