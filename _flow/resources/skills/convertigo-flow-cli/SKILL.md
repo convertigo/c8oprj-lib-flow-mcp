@@ -50,11 +50,9 @@ never edit them.
    If access fails, stop and report it.
    `c8o view` prints the viewer URL on its first line (it starts a stopped
    viewer); open it with Playwright `browser_navigate`, not
-   `mobile_builder_open` (NGX only). To see it as a session,
-   `c8o session cookie --as <name>` prints its cookies: add them with
-   `browser_run_code_unsafe`
-   (`async (page) => { await page.context().addCookies(<cookies>); }`), then
-   open or reload the page.
+   `mobile_builder_open` (NGX only). To see a page signed in, sign in on the
+   app's own sign-in page in the browser with an account the task gives;
+   without one, say that the signed-in view was not checked.
 
 Exit code: 0 ok, 1 refused, pending or failed, 2 usage or connection error.
 Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.

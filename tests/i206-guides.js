@@ -65,6 +65,14 @@ test("the CLI skill does not present --json as proof of cookies", () => {
   }
 });
 
+// The Playwright of Tigo's runtimes leaves browser_run_code_unsafe out, and printed cookies land in the model's context:
+// the skill signs in on the page itself.
+test("the CLI skill signs in on the page, with neither a cookie export nor a Playwright tool the runtimes leave out", () => {
+  const skill = readFileSync(join(__dirname, "../_flow/resources/skills/convertigo-flow-cli/SKILL.md"), "utf8");
+  assert.doesNotMatch(skill, /browser_run_code_unsafe|session cookie|addCookies/);
+  assert.match(skill.replace(/\s+/g, " "), /sign in on the app's own sign-in page in the browser/);
+});
+
 test("the first throw example also shows how to return exact public error fields", () => {
   const data = guide("authoring/data.md");
   const firstThrow = data.match(/\bthrow\s+\{[^}]+\}.*?(?=`response\.| ## |$)/)?.[0] ?? "";
