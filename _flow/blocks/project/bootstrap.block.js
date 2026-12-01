@@ -686,10 +686,13 @@ const _meta = {
 				merged = merged.replace(/\n/g, "\r\n");
 			}
 		} else {
-			if (/[\r\t]/.test(source) || /^(?:---|\.\.\.|%)/m.test(source)) {
+			// CRLF (a file Git checked out on Windows) is merged as LF and written back as CRLF; a lone \r or a tab is not
+			var crlf = /\r\n/.test(source);
+			var text = crlf ? source.replace(/\r\n/g, "\n") : source;
+			if (/[\r\t]/.test(text) || /^(?:---|\.\.\.|%)/m.test(text)) {
 				return report;
 			}
-			var lines = source.split("\n");
+			var lines = text.split("\n");
 			var finalNewline = lines.length > 1 && lines[lines.length - 1] === "";
 			if (finalNewline) {
 				lines.pop();
@@ -706,6 +709,9 @@ const _meta = {
 					Array.prototype.splice.apply(lines, [edit.start, edit.end - edit.start].concat(edit.lines));
 				});
 			merged = lines.join("\n") + "\n";
+			if (crlf) {
+				merged = merged.replace(/\n/g, "\r\n");
+			}
 		}
 		// proof: every value already there is unchanged, and only the missing keys were added
 		if (JSON.stringify(canonical(parseYaml(merged))) === JSON.stringify(canonical(deepMerge(current, missing)))) {

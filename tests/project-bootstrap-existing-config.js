@@ -223,6 +223,17 @@ try {
 	assert(after.config.frontbuilder.svelte.modelPath === "_flow/frontbuilder/svelte/model/Other/src/routes/+page.flow.svelte" &&
 		after.config.frontbuilder.svelte.target === "svelte5", "the existing modelPath is kept, the missing keys added: " + project.flowEngine.source);
 	assert(flow.merge.kept.join(",") === "config.frontbuilder.svelte.modelPath", "the kept value is reported");
+
+	// 7. CRLF, as Git checks a project out on Windows: merged as in 1 and written back as CRLF; a lone \r is still refused
+	project = projectWith(existingYaml.replace(/\n/g, "\r\n"));
+	flow = ensure(project, true);
+	assert(flow.merge && flow.merge.source !== null, "a CRLF engine.yaml is merged, not CONFIG_NOT_MERGED: " + JSON.stringify(flow.merge));
+	assert(project.flowEngine.source === merged.replace(/\n/g, "\r\n"), "the same merge as LF, written back as CRLF: " + project.flowEngine.source);
+	assert(flow.written === true && flow.merge.added.join(",") === "config.frontbuilder,configVisibility", "the merged source is written");
+	var loneCr = existingYaml.replace("bindings: {}\n", "bindings: {}\r");
+	project = projectWith(loneCr);
+	flow = ensure(project, true);
+	assert(flow.merge && flow.merge.source === null && project.flowEngine.source === loneCr, "a lone \\r keeps the file unchanged");
 } finally {
 	FileUtils.deleteDirectory(tmp);
 }
