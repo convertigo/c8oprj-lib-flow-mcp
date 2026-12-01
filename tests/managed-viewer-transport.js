@@ -95,6 +95,20 @@ var unmanagedReveal = mcp.prepareToolArguments(requestContext(40811, false), {
 	}
 }, { resolveProject: false });
 
+// c8o sync: its page saves follow the reveal mode of the conversation too
+var syncReveal = mcp.prepareToolArguments(requestContext(40811, true), {
+	params: { name: "flow-source-sync", arguments: { project: "Clock" } }
+}, { resolveProject: false });
+var syncNoReveal = mcp.prepareToolArguments(requestContext(40811, false), {
+	params: { name: "flow-source-sync", arguments: { project: "Clock" } }
+}, { resolveProject: false });
+var sourceSync = readProjectFile("_flow/lib/source-sync.js");
+assertTrue(syncReveal.reveal === true && syncNoReveal.reveal === undefined,
+	"Managed reveal mode must default a source sync to reveal=true, and only then");
+assertTrue(/delete clean\.reveal;/.test(sourceSync) &&
+	/inner\("code-set",Object\.assign\(\{\},a,\{code:text,revision:revision\},args\.reveal === true \? \{reveal:true\} : \{\}\),"set"\)/.test(sourceSync),
+	"A source sync must pass reveal to the save of a page only");
+
 var compactFrontendTree = mcp.prepareToolArguments(null, {
 	params: {
 		name: "frontend-svelte-tree",

@@ -103,7 +103,7 @@
 				paths=paths.concat(["_flow/data/model.yaml"]);
 			var results=[], count={checked:0,applied:0,refused:0,rewritten:0}, dry=args.dryRun===true;
 			function innerRequest(name, a) {
-				var clean=Object.assign({},args); delete clean.paths; delete clean.dryRun; delete clean.gateway;
+				var clean=Object.assign({},args); delete clean.paths; delete clean.dryRun; delete clean.gateway; delete clean.reveal;
 				// Each inner tool gets its source from the file being synced.
 				delete clean.code; delete clean.flowScript; delete clean.flowSource; delete clean.definition;
 				return {jsonrpc:"2.0",id:request.id,method:"tools/call",__flowMcpTraceDeferred:true,params:{name:name,arguments:Object.assign(clean,a)}};
@@ -146,7 +146,8 @@
 				response=inner("code-check",Object.assign({},a,{code:text}),"check");
 				if (dry || failed(response)) return response;
 				var revision=t.type === "source" ? structured(inner("code-get",a,"get")).revision : undefined;
-				return inner("code-set",Object.assign({},a,{code:text,revision:revision}),"set");
+				// a page saved with the reveal mode of the conversation is shown in the Studio tree, as code-set showed it
+				return inner("code-set",Object.assign({},a,{code:text,revision:revision},args.reveal === true ? {reveal:true} : {}),"set");
 			}
 			// The entity tools compare a new model with the model file on disk, which the editor has already changed: while
 			// they check and save, that file holds the last synced model again (none for a model created since the snapshot),

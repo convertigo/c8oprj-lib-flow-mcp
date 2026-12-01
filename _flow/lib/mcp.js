@@ -3096,8 +3096,10 @@
 				!argBool(args.includeFullResponse || args.fullResponse, false)) {
 			args.includeTrace = argBool(args.includeFullTrace || args.fullTrace, false);
 		}
+		// flow-source-sync (c8o sync) saves pages too: source-sync.js passes reveal to their save only.
 		var managedSourceWrite = name === "frontend-svelte-code-set"
 			|| name === "frontend-svelte-code-patch"
+			|| name === "flow-source-sync"
 			|| ((name === "code-set" || name === "code-patch") && String(args.sourceFile || "").length > 0);
 		if (managedSourceWrite && args.reveal === undefined && managedRevealMode(ctx)) {
 			args.reveal = true;
