@@ -192,17 +192,14 @@ async function rpc(cfg, method, params) {
 function cachePath(cfg) {
   const key = createHash("sha256").update([cfg.url, cfg.project, cfg.token, JSON.stringify(Object.entries(cfg.headers || {}).sort())].join("\n"))
     .digest("hex").slice(0, 16);
-  const dir = join(tmpdir(), "c8o-" + userInfo().uid);
-  return { dir, file: join(dir, "tools-" + key + ".json") };
+  return "tools-" + key + ".json";
 }
 
 async function tools(cfg, fresh) {
-  const { dir, file } = cachePath(cfg);
+  const name = cachePath(cfg);
   if (!fresh) {
     try {
-      const st = statSync(dir);
-      if (st.uid !== userInfo().uid || (st.mode & 0o077)) throw new Error("cache folder not private");
-      const c = JSON.parse(readFileSync(file, "utf8"));
+      const c = JSON.parse(readFileSync(join(privateDir(), name), "utf8"));
       if (Date.now() - c.at < 600_000 && Array.isArray(c.tools)) return c.tools;
     } catch { /* refresh */ }
   }
@@ -220,9 +217,7 @@ async function tools(cfg, fresh) {
     }
   }
   try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const st = statSync(dir);
-    if (st.uid !== userInfo().uid || (st.mode & 0o077)) throw new Error("cache folder not private");
+    const file = join(privateDir(), name);
     const tmp = file + "." + process.pid;
     writeFileSync(tmp, JSON.stringify({ at: Date.now(), tools: list }), { mode: 0o600 });
     renameSync(tmp, file);
@@ -388,11 +383,20 @@ for (const s of [process.stdout, process.stderr]) s.on("error", e => { if (e.cod
 
 // --- sessions (c8o call) ---------------------------------------------------------------------------------------------
 
+// The folder of the tool cache, the sessions and the generations: on POSIX, one in the temporary directory that only
+// this user opens. Windows has no uid (userInfo().uid is -1, a stat uid is 0) nor POSIX modes: there it is a folder of the
+// user's profile (LOCALAPPDATA), which the profile's ACLs keep to the user.
 function privateDir() {
-  const dir = join(tmpdir(), "c8o-" + userInfo().uid);
+  const uid = userInfo().uid;
+  if (uid < 0) {
+    const dir = join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "c8o");
+    mkdirSync(dir, { recursive: true });
+    return dir;
+  }
+  const dir = join(tmpdir(), "c8o-" + uid);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const st = statSync(dir);
-  if (st.uid !== userInfo().uid || (st.mode & 0o077)) throw new Protocol("The folder " + dir + " is not private.");
+  if (st.uid !== uid || (st.mode & 0o077)) throw new Protocol("The folder " + dir + " is not private.");
   return dir;
 }
 
@@ -581,6 +585,7 @@ async function main(argv) {
     emit(process.stdout, VERSION);
     let cfg;
     try { cfg = config(); } catch (e) { if (e instanceof Usage) return 0; throw e; }  // no endpoint: the CLI alone
+    secret = cfg.token;  // masked before the first call: an engine error may quote what it received
     const init = await rpc(cfg, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "c8o", version: VERSION } });
     const info = init.result?.serverInfo;
     if (!info?.version) throw new Protocol("The engine did not give its version" + (init.error?.message ? ": " + init.error.message : "."));

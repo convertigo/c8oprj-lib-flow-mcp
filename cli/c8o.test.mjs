@@ -165,9 +165,12 @@ async function startServer() {
       if (m.params?.arguments?.name === "broken") { res.statusCode = 500; res.end("<html>oops</html>"); return; }
       if (m.params?.arguments?.name === "both") { res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: {}, error: { code: 1 } })); return; }
       const result = m.method === "tools/list" ? { tools: TOOLS }
+        : m.method === "initialize" && req.headers.authorization === "Bearer init-quoted-value"  // an engine that quotes the token
+          ? null
         : m.method === "initialize" ? { protocolVersion: "2025-06-18", serverInfo: { name: "convertigo-flow-mcp", version: "9.9.9" }, capabilities: {} }
         : answer(m.params.name, m.params.arguments);
       res.setHeader("Content-Type", "application/json");
+      if (result === null) { res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, error: { code: -32001, message: "refused " + req.headers.authorization } })); return; }
       res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }));
     });
   });
@@ -718,6 +721,35 @@ test("version: the CLI alone without an endpoint, then the engine's; --version i
   assert.equal(r.code, 2);
   assert.equal(r.out, "0.7.0\n");
   assert.match(r.err, /Cannot reach the engine/);
+});
+
+test("version: the token is masked in an engine error about it", async () => {
+  const f = join(mkdtempSync(join(tmpdir(), "c8o-tok-")), "token");
+  writeFileSync(f, "init-quoted-value\n");
+  const r = await c8o(["version"], { C8O_TOKEN_FILE: f });
+  assert.equal(r.code, 2);
+  assert.match(r.err, /refused Bearer <token>/);
+  assert.doesNotMatch(r.out + r.err, /init-quoted-value/);
+});
+
+// Windows has no uid: userInfo().uid is -1 there (and a stat uid 0), which the POSIX check of the private folder took for
+// another user's folder: a sync that saved was reported as failed, and a session call failed before its request.
+test("Windows (no uid): sessions, generations and the tool cache in the profile's folder; a saved sync and a session call succeed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "c8o-win-")), preload = join(dir, "no-uid.cjs"), local = join(dir, "LocalAppData");
+  writeFileSync(preload, 'const os = require("node:os"); const info = os.userInfo;\n'
+    + "os.userInfo = options => Object.assign(info.call(os, options), { uid: -1, gid: -1 });\n"
+    + 'require("node:module").syncBuiltinESMExports();\n');
+  const env = { TMPDIR: freshTmp(), NODE_OPTIONS: "--require " + preload, LOCALAPPDATA: local };
+  assert.equal((await c8o(["call", "login"], env)).code, 0);
+  let r = await c8o(["sync"], env);
+  assert.equal(r.code, 1, r.err);  // the fixture refuses 2 of its files: not an error of the folder
+  assert.doesNotMatch(r.err, /not private/);
+  r = await c8o(["call", "whoami"], env);
+  assert.equal(r.code, 0, r.err);
+  assert.match(lastApp().form.__context, /^c8o-/);
+  assert.equal((await c8o(["tools"], env)).code, 0);
+  const files = readdirSync(join(local, "c8o"));
+  for (const prefix of ["session-", "generation-", "tools-"]) assert.ok(files.some(f => f.startsWith(prefix)), prefix + " in " + files.join());
 });
 
 test("token file: sent as a bearer header, masked in any output", async () => {
