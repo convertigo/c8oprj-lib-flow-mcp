@@ -1135,5 +1135,10 @@
   "family": "multipage-entities",
   "old": "and logout with the old cookie.",
   "new": "and that a call in the same session after logout is refused."
+ },
+ {
+  "family": "entities",
+  "old": "The target project references `lib_flow_entity`, the SQL and CRUD data libraries, and the Svelte frontbuilder.",
+  "new": "The target project references `lib_flow_entity`, `lib_flow_sql`, `lib_flow_crud_data` and the Svelte frontbuilder: later, one more `flow-project-bootstrap` adds them; the schema comes from the model, no SQL to write."
  }
 ]
