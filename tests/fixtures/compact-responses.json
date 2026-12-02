@@ -177,7 +177,7 @@
     "engineQName": "lib_flow_engine.Engine",
     "projectReferences": [],
     "projectDir": ".",
-    "next": "Project is ready. Continue with project configuration or code-set; do not call flow-project-bootstrap again."
+    "next": "Project is ready. Continue with project configuration or code-set. Call flow-project-bootstrap again only to add references to this project (entities: references [\"lib_flow_entity\", \"lib_flow_sql\", \"lib_flow_crud_data\"]); it keeps the project and its sources."
    }
   },
   {
@@ -223,7 +223,7 @@
     "createdSvelteModel": true,
     "projectReferences": [],
     "projectDir": ".",
-    "next": "Project is ready. Continue with project configuration or code-set; do not call flow-project-bootstrap again."
+    "next": "Project is ready. Continue with project configuration or code-set. Call flow-project-bootstrap again only to add references to this project (entities: references [\"lib_flow_entity\", \"lib_flow_sql\", \"lib_flow_crud_data\"]); it keeps the project and its sources."
    }
   },
   {

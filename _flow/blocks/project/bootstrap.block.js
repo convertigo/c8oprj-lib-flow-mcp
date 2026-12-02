@@ -35,7 +35,7 @@ const _meta = {
         "type": "string",
       },
       "default": [],
-      "description": "Existing Convertigo projects to reference after bootstrap. Include lib_flow_entity for persisted business data with roles, including with demonstration sign-in, CSV or jobs.",
+      "description": "Existing Convertigo projects to reference after bootstrap. Include lib_flow_entity for persisted business data with roles, including with demonstration sign-in, CSV or jobs. On an existing project (force false), the bootstrap keeps the project and its sources and only adds what is missing: one call with lib_flow_entity, lib_flow_sql and lib_flow_crud_data adds entities to a project started without them.",
     },
     "corsOrigin": {
       "kind": "text",
@@ -970,7 +970,8 @@ const _meta = {
 			engine.theApp.databaseObjectsManager.exportProject(project);
 			result.saved = true;
 			result.projectDir = String(project.getDirPath());
-			result.next = "Project is ready. Continue with project configuration or code-set; do not call flow-project-bootstrap again." +
+			result.next = "Project is ready. Continue with project configuration or code-set. Call flow-project-bootstrap again only to add references " +
+				"to this project (entities: references [\"lib_flow_entity\", \"lib_flow_sql\", \"lib_flow_crud_data\"]); it keeps the project and its sources." +
 				(ui && model.revision ? " The home Page " + model.path + " exists already: its first code-set passes revision " +
 					model.revision + " (frontbuilderModelRevision)." : "");
 			refreshStudio(engine, project, ui ? model.path : "");

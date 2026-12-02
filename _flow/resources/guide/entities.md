@@ -4,6 +4,8 @@ Entity core: the short path (model, policy, public Flow), your own HTTP contract
 
 Read `flow://guide/multipage-entities` for the ordered application recipe. The target project references `lib_flow_entity`, the SQL and CRUD data libraries, and the Svelte frontbuilder. Authentication may use the Flow port of `lib_UserManager` or a project actor provider backed by the server session. Client-supplied roles never establish rights. Read each available contract with `flow-block-get` before use.
 
+**Cost, also later.** On a project started without entities, one `flow-project-bootstrap` call with the same project and `references: ["lib_flow_entity", "lib_flow_sql", "lib_flow_crud_data"]` adds them and keeps its sources. One SQL connection and `flow-entity-model-check` then `flow-entity-model-set` declare the data: the schema is created on first use, with no table, query or CRUD Flow written by hand.
+
 Before writing FlowScript, read the **JavaScript → FlowScript** box in `flow://guide/start/syntax`.
 
 ## Short path: model, policy, public Flow

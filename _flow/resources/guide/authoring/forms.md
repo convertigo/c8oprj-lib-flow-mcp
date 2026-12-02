@@ -12,7 +12,7 @@ The refusals, with their code and rewrite: `flow://guide/authoring/refusals`.
 | `const { name, name: alias } = flow.import("module")` |  | imports[alias] = module.name. top level, before functions |
 | `const ns = flow.import("module")` |  | imports[ns.*] = module. top level, before functions |
 | `const x = e`, `let x = e`, `let x` | `set` | local.x = e (undefined without value) |
-| `const rows = []`, `let rows = [], then rows.push(v)` | `json.array` | json.array({ itemType }) with the type every push proves from its syntax (literals, comparisons, object and list literals). otherwise FLOWSCRIPT_V3_UNTYPED_LIST with the json.array to write |
+| `const rows = []`, `let rows = [], then rows.push(v)` | `json.array` | json.array({ itemType }) with the type every push proves from its syntax (literals, comparisons, object and list literals); otherwise a JavaScript list (local.rows = [], items of type unknown) with the warning FLOWSCRIPT_V3_UNTYPED_LIST and its json.array proposal. a field of its items read in the Flow (for…of, a list arrow, rows[i].f): FLOWSCRIPT_V3_UNTYPED_LIST at that read, with the json.array to write |
 | `const { a, b: c } = o` | `set` | local.a = o.a; local.c = o.b. one level, no default, no rest |
 | `x = e`, `local.x = e`, `local.o.k = e` | `set` |  |
 | `x += e`, `x -= e`, `x *= e`, `x /= e`, `x++`, `x--`, `o.f++`, `o.f += e` | `set` | local.x = local.x + (e); x++ is local.x = Number(local.x) + 1; o.f is a field of a local object or of result, shared as in JavaScript. statement only |
@@ -57,5 +57,5 @@ The refusals, with their code and rewrite: `flow://guide/authoring/refusals`.
 | `// text or /* text */ above a statement, no blank line` |  | node comment (formatter writes // lines); standalone comment node after a blank line |
 | `// @disabled in the attached comment` |  | $$disabled: true |
 | `const f = (a, b) => e`, `const f = function (a, b) { return e }` |  | no node: each call f(x, y) is (e) with a and b replaced by (x) and (y), the names of e read as at the declaration. a const whose body is one expression, without block call, never passed as a value; elsewhere FLOWSCRIPT_V3_FUNCTION |
-| `function helper({ a, b }) { … } after the Flow function, called helper({ a: 1 })` |  | helper block, as in v2; body under the same rules |
+| `function helper({ a, b }) { … } before or after the Flow function (the one that reads { input, config, result }), called helper({ a: 1 })` |  | helper block, as in v2; body under the same rules |
 <!-- /generated -->
