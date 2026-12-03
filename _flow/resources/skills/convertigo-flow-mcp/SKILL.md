@@ -14,7 +14,9 @@ guide own the detailed workflow.
 **Convertigo** is a server platform. A project holds *requestables* (Flows,
 legacy sequences) that the server runs on an HTTP call
 (`/convertigo/projects/<project>/.json?__sequence=<Flow>`), inside a server
-session that keeps the authenticated user. Each Flow declares its
+session that keeps the authenticated user. An external service is called by
+a Flow (`flow.import("http")`), never from the browser: the page calls that
+Flow with `CallSequence`. Each Flow declares its
 accessibility: `public` (listed), `hidden` (callable, not listed) or `private`
 (server-side only: other Flows, the scheduler, the MCP). Configuration and
 secrets live in project config and global symbols (`${name=default}`), never

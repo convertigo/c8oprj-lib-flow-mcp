@@ -50,3 +50,6 @@ Read for HTTP/CORS, secrets, configuration and application design.
   {...}, tests: {...} }`; `code-set`/`code-check` report `inputDefinitions`,
   `inputVariables` and `testCases`, and inputs are synchronized to Convertigo
   request variables.
+
+- Call an external service from a Flow (`flow.import("http")`), never from
+  the browser: the page calls that Flow with `CallSequence`.
