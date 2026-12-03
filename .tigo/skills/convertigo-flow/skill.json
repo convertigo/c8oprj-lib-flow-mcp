@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "convertigo-flow",
+  "defaultLanguage": "en",
+  "translations": {
+    "en": {
+      "title": "Convertigo Flow",
+      "description": "Build and change the applications of this conversation with Convertigo Flow."
+    },
+    "fr": {
+      "title": "Convertigo Flow",
+      "description": "Construire et modifier les applications de cette conversation avec Convertigo Flow."
+    }
+  },
+  "surfaces": ["studio"],
+  "agentProfile": "flow"
+}
