@@ -12,7 +12,7 @@ Project files are authoritative. List commands with `c8o help`.
 
 | What | File |
 | --- | --- |
-| Flow (FlowScript v3) | `_flow/flows/<Flow>.flow.js` |
+| Flow (FlowScript v3, `const _flow`, no `export`) | `_flow/flows/<Flow>.flow.js` |
 | Project block | `_flow/blocks/<ns>/<name>.block.js`, its browser side `<name>.browser.js` |
 | Page, layout, component | `.flow.svelte` under `_flow/frontbuilder/svelte/model/<App>/src/` |
 | Theme | `.flow.css` under the same `src/` |

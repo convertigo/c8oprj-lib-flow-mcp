@@ -38,3 +38,5 @@ A refusal names its line, its code and the rewrite; the source is never rewritte
 | a block call as the value of a property of another block call or of a thrown object, except the select of list.map (run for each item) | `FLOWSCRIPT_V3_NESTED_CALL` | const v = value.toText({ … }) in its own statement, then text.trim({ text: v }) |
 | a write under a computed key elsewhere than on a local object or map (result[k], a loop item, a list item, a nested field, an input), groups[k].push(v) | `FLOWSCRIPT_V3_COMPUTED_WRITE` | const groups = {} then groups[k] = v, and result.groups = groups; groups[k] = groups[k].concat([v]) |
 <!-- /generated -->
+
+A Flow header exported as in a page, `export const _flow = …`, is refused as `FLOWSCRIPT_UNSUPPORTED_SYNTAX`: write `const _flow = …`. Only the `<script module>` of a `.flow.svelte` file exports `_flow`.

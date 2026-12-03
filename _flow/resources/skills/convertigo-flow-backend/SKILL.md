@@ -11,7 +11,18 @@ Keep this role across backend lots instead of spawning a replacement agent.
 ## How the Backend Works (the rules below follow from it)
 
 **A Flow body is JavaScript statements turned into block nodes**
-(FlowScript v3, `sourceVersion: 3`). Accepted forms:
+(FlowScript v3, `sourceVersion: 3`). A Flow file is its header, a plain
+`const` (never `export`), then one function named like the Flow:
+
+```js
+const _flow = { sourceVersion: 3, accessibility: "public", inputs: { id: { type: "number" } } }
+
+function GetUser({ input, config, result }) {
+  return { id: input.id }
+}
+```
+
+Accepted forms:
 <!-- generated:v3-forms format=inline ids=declare,declare-destructuring,assign-compound,return-object,if,while,for-of,for-counted,switch,try-catch,continue,throw-object,throw-rethrow,list-filter,list-map,list-find,list-some,list-every,list-sort,chain,push,put,object-keys,object-values,json-parse,json-stringify,import-named,import-namespace,label -->`const x = e`, `let x = e`, `let x`, `const { a, b: c } = o`, `x += e`, `x -= e`, `x *= e`, `x /= e`, `x++`, `x--`, `o.f++`, `o.f += e`, `return { a, b: e }`, `if (c) {…} else if (d) {…} else {…}`, `while (c) {…}`, `for (const item of items) {…}`, `for (let i = a; i < b; i++) {…}`, `switch (x) { case LITERAL: …; break; default: … }`, `try {…} catch (e) {…}`, `continue`, `throw { code: "LITERAL", message, details }`, `throw e`, `xs.filter(x => c)`, `xs.map(x => e)`, `xs.find(x => c)`, `xs.some(x => c)`, `xs.every(x => c)`, `xs.toSorted((a, b) => a.k - b.k)`, `xs.toSorted((a, b) => a - b)`, `xs.toSorted((a, b) => a.k.localeCompare(b.k))`, `xs.toSorted((a, b) => a.localeCompare(b))`, `[...xs].sort((a, b) => b.k - a.k)`, `xs.filter(…).map(…).join(", ")`, `rows.push(v)`, `byId[key] = v`, `byId[key] += v`, `byId[key]++`, `Object.keys(o)`, `Object.values(o)`, `JSON.parse(t)`, `JSON.stringify(v)`, `JSON.stringify(v, null, 2)`, `const { name, name: alias } = flow.import("module")`, `const ns = flow.import("module")`, `name: statement`<!-- /generated -->,
 and block calls `name({ ... })`, each node named implicitly, or explicitly by a JavaScript label.
 The complete tables: `flow://guide/authoring/forms` and `flow://guide/authoring/refusals`. Outside the subset, write instead:
@@ -26,6 +37,7 @@ The complete tables: `flow://guide/authoring/forms` and `flow://guide/authoring/
 - default(x, y) outside a switch: default is a reserved word, so this is not JavaScript: flow.default(x, y), with the same arguments (`FLOWSCRIPT_V3_RESERVED_WORD`)
 - import … from "…": const { … } = flow.import("…") (`FLOWSCRIPT_V3_IMPORT_SYNTAX`)
 <!-- /generated -->
+- `export const _flow = …` (refused as `FLOWSCRIPT_UNSUPPORTED_SYNTAX`): `const _flow = …`; `export` belongs only to the `<script module>` of a `.flow.svelte` file.
 - a `while` with another bound: `flow.while({ condition, maxIterations, $$nodes() {...} })`.
 
 **An expression is evaluated by the engine, not by JavaScript:** literals,

@@ -13,7 +13,8 @@ Keep this role across frontend lots instead of spawning a replacement agent.
 **A `.flow.svelte` file is Svelte 5 syntax read as a component tree.** The
 Svelte compiler parses it, then the frontbuilder keeps only what it can model:
 - `<script module>` exporting `_flow` with `sourceVersion: 2` (required) and
-  the `page`, `layout` or component metadata (`props`, `events`);
+  the `page`, `layout` or component metadata (`props`, `events`); a backend
+  Flow file never exports its header (`const _flow = { sourceVersion: 3, … }`);
 - one `<FlowComponent $$id="...">` holding `<Variables>` (states),
   `<Structure>` (what is shown), `<Events>` (`OnMount`, `OnAfterNavigate`,
   widget events, each with `<Actions>`: `CallSequence`, `SetValue`, `If`,

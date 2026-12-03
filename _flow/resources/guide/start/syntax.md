@@ -22,5 +22,7 @@ Not available, with the replacement:
 - default(x, y) outside a switch: default is a reserved word, so this is not JavaScript: flow.default(x, y), with the same arguments (`FLOWSCRIPT_V3_RESERVED_WORD`)
 <!-- /generated -->
 
+A Flow header is `const _flow = { … }`, never `export const _flow`: only the `<script module>` of a `.flow.svelte` file exports `_flow`.
+
 A regular expression literal is a block: `/re/.test(x)` becomes `text.match({ text: x, pattern: "re" })`.
 Every accepted form: `flow://guide/authoring/forms`; every refusal: `flow://guide/authoring/refusals`.
