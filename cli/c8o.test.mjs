@@ -70,6 +70,15 @@ const SYNC = {
 };
 
 function answer(name, args) {
+  if (name === "flow-source-sync" && args.dryRun && args.project === "Dirty") return { content: [{ type: "text", text: "1 changed source." }],
+    structuredContent: { ok: true, dryRun: true, results: [{ path: "_flow/flows/w.flow.js", type: "flow", response: ok() }], summary: { checked: 1, applied: 0, refused: 0, rewritten: 0 } } };
+  // relayed to the Convertigo MCP: the fields of js/marketplace.js
+  if (name === "marketplace-list") return { content: [{ type: "text", text: "OK. keys: entries. Use structuredContent for data." }],
+    structuredContent: { returned: 1, total: 1, hasMore: false, capabilities: [{ capability: "CSV export", words: ["csv"], libraries: ["lib_csv_response: A sequence that answers CSV."] }],
+      entries: [{ name: "lib_csv_response", description: "CSV responses.", status: "available", topics: ["library"] }], suggestions: [], warnings: [] } };
+  if (name === "marketplace-import") return { content: [{ type: "text", text: "OK." }], structuredContent: { status: "ready", importKind: args.importedProjectName ? "starter" : "library",
+    importedProjectName: args.importedProjectName || args.project, library: args.project, projectDir: "/ws/projects/" + (args.importedProjectName || args.project),
+    importStatus: "imported", imported: true, referenceAdded: !!args.targetProject, referenceName: args.project, warnings: [] } };
   if (name === "flow-source-sync") {
     if (args.dryRun) return { content: [{ type: "text", text: "No changed source since the last sync." }],
       structuredContent: { ok: true, dryRun: true, results: [], summary: { checked: 0, applied: 0, refused: 0, rewritten: 0 } } };
@@ -338,6 +347,41 @@ test("blocks reuses the catalog filters and displays unknown-block guidance", as
     assert.deepEqual(discovery.workspaceGuides, [SQL_GUIDE]);
     assert.deepEqual(discovery.referenceCommands, [reference]);
   }
+});
+
+test("marketplace: the libraries of a capability word, then the entries; --topic filters", async () => {
+  const start = calls.length;
+  const r = await c8o(["marketplace", "csv"]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, "capability CSV export: lib_csv_response\nlib_csv_response [available] (library): CSV responses.\n");
+  await c8o(["marketplace", "--topic", "starter"]);
+  assert.deepEqual(calls.slice(start).map(c => c.body.params), [
+    { name: "marketplace-list", arguments: { limit: 20, search: "csv" } },
+    { name: "marketplace-list", arguments: { limit: 20, topics: "starter" } },
+  ]);
+});
+
+test("import: a template as a new project; a library into a project synced first, refused otherwise", async () => {
+  let start = calls.length;
+  const template = await c8o(["import", "template_ngxBuilderIonic", "--name", "Hello"]);
+  assert.equal(template.code, 0, template.err);
+  assert.equal(template.out, "Hello: imported from the marketplace (template_ngxBuilderIonic), starter, in /ws/projects/Hello.\nIts files are in that folder (--project Hello to work on it).\n");
+  assert.deepEqual(calls.slice(start).map(c => c.body.params), [
+    { name: "marketplace-import", arguments: { project: "template_ngxBuilderIonic", importedProjectName: "Hello" } }]);
+  start = calls.length;
+  const library = await c8o(["import", "lib_csv_response"]);
+  assert.equal(library.code, 0, library.err);
+  assert.match(library.out, /^lib_csv_response: imported from the marketplace, library, in \/ws\/projects\/lib_csv_response\.\nP: references lib_csv_response now \(lib_csv_response\); the import saved P: read c8oProject\.yaml again before editing it\.\n$/);
+  assert.deepEqual(calls.slice(start).map(c => c.body.params), [
+    { name: "flow-source-sync", arguments: { project: "P", dryRun: true } },
+    { name: "marketplace-import", arguments: { project: "lib_csv_response", targetProject: "P" } }]);
+  start = calls.length;
+  const dirty = await c8o(["import", "lib_csv_response", "--into", "Dirty"]);
+  assert.equal(dirty.code, 1);
+  assert.equal(dirty.err, "Dirty: its files differ from the last c8o sync (_flow/flows/w.flow.js). The import saves Dirty from memory, which would overwrite them: c8o sync first, then c8o import lib_csv_response.\n");
+  assert.deepEqual(calls.slice(start).map(c => c.body.params.name), ["flow-source-sync"], "nothing imported");
+  const both = await c8o(["import", "x", "--name", "A", "--into", "B"]);
+  assert.equal(both.code, 2);
 });
 
 test("tools behind tools-more: listed, described and called through tools-more with the project", async () => {
