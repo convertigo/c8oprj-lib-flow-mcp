@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const C8O = join(dirname(fileURLToPath(import.meta.url)), "c8o.mjs");
 const calls = [], appCalls = [];
-let server, serverReady, url, viewerRunning = false;
+let server, serverReady, url;
+const viewerRunning = new Set();
 const unavailableRequestable = { error: { code: "-1", message: "Unable to execute the requested requestable.",
   details: "", context: "", exception: "", stacktrace: "", attr: { project: "P", sequence: "new_flow", type: "c8o" } } };
 
@@ -86,14 +87,18 @@ function answer(name, args) {
       summary: { checked: 1, applied: 0, refused: 1, rewritten: 0 }, results: [SYNC.structuredContent.results[3]] } };
     return SYNC;
   }
+  if (name === "code-run" && args.name === "empty") return { content: [] };
   if (name === "code-run" && args.name === "drafts") return { content: [], structuredContent: { ok: true, qname: "P.drafts", result: 1,
     next: "UNSAVED SOURCES: flow-app-progress lists them.", unsavedSources: { count: 2 } } };
   if (name === "code-run") return { content: [{ type: "text", text: "OK. keys: ok, result, qname. Use structuredContent for data." }],
     structuredContent: { ok: true, qname: "P.f", revision: "abc", result: { echo: args.input }, accessibilityNote: "f is public.",
       unsavedSources: { count: 0 } } };
   if (name === "frontend-svelte-action") {
-    if (args.actionId === "dev.ensure") { viewerRunning = true; return { content: [], structuredContent: { status: "running" } }; }
-    if (args.project === "Stopped" && !viewerRunning) return { content: [], structuredContent: { generated: false, status: "stopped",
+    if (args.actionId === "dev.ensure") { viewerRunning.add(args.project); return { content: [], structuredContent: { status: "starting", pending: true } }; }
+    if (args.project === "Exited" && !viewerRunning.has(args.project)) return { content: [], structuredContent: { generated: false, status: "exited",
+      stopReason: "process-exited", next: "dev.ensure(wait:true)" } };
+    if (args.project === "Slow") return { content: [], structuredContent: { ok: true, status: "starting", pending: true, generated: false } };
+    if (args.project === "Stopped" && !viewerRunning.has(args.project)) return { content: [], structuredContent: { generated: false, status: "stopped",
       stopReason: "not-started", next: "dev.ensure(wait:true)" } };
     return { content: [{ type: "text", text: "OK. keys: ok, openUrl. Use structuredContent for data." }],
       structuredContent: args.wait === "nourl" ? { ok: true, pending: true } : { ok: true, openUrl: "http://127.0.0.1:1/app/", status: "ready", args } };
@@ -171,6 +176,7 @@ async function startServer() {
       }
       const m = JSON.parse(body);
       calls.push({ url: req.url, headers: req.headers, body: m });
+      if (m.params?.arguments?.name === "slow") { setTimeout(() => res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [] } })), 3000); return; }
       if (m.params?.arguments?.name === "broken") { res.statusCode = 500; res.end("<html>oops</html>"); return; }
       if (m.params?.arguments?.name === "both") { res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: {}, error: { code: 1 } })); return; }
       const result = m.method === "tools/list" ? { tools: TOOLS }
@@ -297,17 +303,37 @@ test("view: the URL first, extra arguments passed; no URL is a failure", async (
   let r = await c8o(["view", "wait:=false"]);
   assert.equal(r.code, 0);
   assert.equal(r.out.split("\n")[0], "http://127.0.0.1:1/app/");
-  assert.deepEqual(last().body.params.arguments, { actionId: "dev.sync", wait: false, project: "P" });
-  r = await c8o(["view", "wait=nourl"]);
+  const sent = last().body.params.arguments;
+  assert.ok(sent.timeoutMs > 0 && sent.timeoutMs <= 90_000, "dev.sync waits within the shell limit");
+  delete sent.timeoutMs;
+  assert.deepEqual(sent, { actionId: "dev.sync", wait: false, project: "P" });
+  r = await c8o(["view", "wait=nourl"], { C8O_VIEW_WAIT_MS: "1000" });
   assert.equal(r.code, 1);
-  // a stopped viewer: dev.ensure (wait), then dev.sync again
+  // a stopped or exited viewer: started in the background (dev.ensure, wait false), then dev.sync waits for it
+  for (const [projectName, status] of [["Stopped", "stopped"], ["Exited", "exited"]]) {
+    const n = calls.length;
+    r = await c8o(["view", "--project", projectName]);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out.split("\n")[0], "http://127.0.0.1:1/app/");
+    assert.deepEqual(calls.slice(n).map(c => c.body.params.arguments.actionId), ["dev.sync", "dev.ensure", "dev.sync"]);
+    assert.equal(calls[n + 1].body.params.arguments.wait, false);
+    assert.equal(r.err, `c8o: the viewer was ${status}; started it again.\n`);
+  }
+  // still starting at the deadline: asked again while time is left, then "not ready", never a killed command
   const n = calls.length;
-  r = await c8o(["view", "--project", "Stopped"]);
-  assert.equal(r.code, 0);
-  assert.equal(r.out.split("\n")[0], "http://127.0.0.1:1/app/");
-  assert.deepEqual(calls.slice(n).map(c => c.body.params.arguments.actionId), ["dev.sync", "dev.ensure", "dev.sync"]);
-  assert.equal(calls[n + 1].body.params.arguments.wait, true);
-  assert.match(r.err, /viewer was stopped; started it \(dev\.ensure\)/);
+  r = await c8o(["view", "--project", "Slow"], { C8O_VIEW_WAIT_MS: "18000" });
+  assert.equal(r.code, 1);
+  assert.equal(r.err, "not ready: the viewer is still starting (c8o view again in a moment).\n");
+  assert.ok(calls.length - n >= 2 && calls.length - n <= 3, String(calls.length - n));
+});
+
+test("deadline: past C8O_TIMEOUT_MS the command says what the engine may still do, and what to run next", async () => {
+  let r = await c8o(["run", "slow"], { C8O_TIMEOUT_MS: "1000" });
+  assert.equal(r.code, 2);
+  assert.equal(r.err, "c8o: No answer from the engine within 1 s: the Flow may still be running in the engine: check its effect before running it again.\n");
+  r = await c8o(["run", "empty"]);
+  assert.equal(r.code, 1, "a run without a result is no success");
+  assert.equal(r.err, "c8o: the engine answered without a result.\n");
 });
 
 test("guide: served as written, a file path of the guide folder read as its URI", async () => {
@@ -366,8 +392,10 @@ test("import: a template as a new project; a library into a project synced first
   const template = await c8o(["import", "template_ngxBuilderIonic", "--name", "Hello"]);
   assert.equal(template.code, 0, template.err);
   assert.equal(template.out, "Hello: imported from the marketplace (template_ngxBuilderIonic), starter, in /ws/projects/Hello.\nIts files are in that folder (--project Hello to work on it).\n");
+  // then the baseline of the new project: its first c8o sync checks only the files changed after the import
   assert.deepEqual(calls.slice(start).map(c => c.body.params), [
-    { name: "marketplace-import", arguments: { project: "template_ngxBuilderIonic", importedProjectName: "Hello" } }]);
+    { name: "marketplace-import", arguments: { project: "template_ngxBuilderIonic", importedProjectName: "Hello" } },
+    { name: "flow-source-sync", arguments: { project: "Hello", paths: [], dryRun: true } }]);
   start = calls.length;
   const library = await c8o(["import", "lib_csv_response"]);
   assert.equal(library.code, 0, library.err);
@@ -848,12 +876,19 @@ test("sync from the workspace: the project of each file, its path in that projec
   assert.equal(calls.length, n, "a usage error never calls the engine");
 });
 
-test("run: the option, then C8O_PROJECT, then the project of the working directory", async () => {
+test("run: the option, then the project of the working directory, then C8O_PROJECT", async () => {
   const ws = workspace();
   await c8o(["run", "hello"], { C8O_PROJECT: "" }, join(ws, "Other", "_flow"));
   assert.equal(last().body.params.arguments.project, "Other");
   await c8o(["run", "hello"], {}, join(ws, "Other", "_flow"));
+  assert.equal(last().body.params.arguments.project, "Other", "the folder an agent works in wins over the configuration");
+  await c8o(["run", "hello", "--project", "Demo"], {}, join(ws, "Other", "_flow"));
+  assert.equal(last().body.params.arguments.project, "Demo");
+  await c8o(["run", "hello"], {}, ws);
   assert.equal(last().body.params.arguments.project, "P");
+  // a generic tool takes the project of the folder too
+  await c8o(["scheduler-list"], { C8O_PROJECT: "" }, join(ws, "Demo"));
+  assert.deepEqual(last().body.params.arguments, { name: "scheduler-list", arguments: { project: "Demo" } });
   const r = await c8o(["run", "hello"], { C8O_PROJECT: "" }, ws);
   assert.equal(r.code, 2);
   assert.match(r.err, /No project/);

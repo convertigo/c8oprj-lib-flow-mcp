@@ -16,7 +16,7 @@ function Ping({ input, config, result }) {
 ```
 
 ```sh
-c8o check && c8o sync && c8o call Ping --anonymous
+c8o sync && c8o call Ping --anonymous
 ```
 
 The expected Flow result is `{ "ok": true }`.

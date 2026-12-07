@@ -32,7 +32,7 @@ const COMMAND_USAGE = `  c8o check [path...]          validate the changed files
   c8o session cookie           the session's cookies for the browser, as JSON for Playwright's addCookies (--as <name>,
                                --url <viewer URL> when the browser reaches the server at another address)
   c8o view [k=v...]            build the frontend (dev.sync) and print the viewer URL on the first line; a stopped
-                               viewer is started first (dev.ensure)
+                               viewer is started first; "not ready" means c8o view again in a moment
   c8o block <ns.name>          contract of a block (library or project)
   c8o blocks [word]            list matching blocks; --namespace <ns> filters the catalog
   c8o marketplace [word]       search the marketplace of Convertigo projects (templates, legacy libraries; a capability
@@ -170,8 +170,17 @@ function parseArgs(argv, spec) {
   return { pos, kv, flags, plainKeys };
 }
 
+// A command answers within the shell limit of an agent (Vibe stops a command after 120 s): past this delay the engine
+// may go on, and the message says what to run next instead of a killed command without a word. C8O_TIMEOUT_MS changes it.
+const TIMEOUT_MS = Number(process.env.C8O_TIMEOUT_MS) || 100_000;
+function late(e, ms, hint) {
+  if (e?.name !== "TimeoutError") return false;
+  throw new Protocol(`No answer from the engine within ${Math.round(ms / 1000)} s${hint ? ": " + hint : "."}`);
+}
+
 let rpcId = 0;
-async function rpc(cfg, method, params) {
+async function rpc(cfg, method, params, opts = {}) {
+  const ms = opts.ms || TIMEOUT_MS;
   const url = new URL(cfg.url);
   url.searchParams.set("jsonOnly", "true");
   const headers = { ...cfg.headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream",
@@ -181,11 +190,13 @@ async function rpc(cfg, method, params) {
   let res;
   try {
     res = await fetch(url, { method: "POST", headers, redirect: "error",
-      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }), signal: AbortSignal.timeout(900_000) });
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }), signal: AbortSignal.timeout(ms) });
   } catch (e) {
+    late(e, ms, opts.hint);
     throw new Protocol("Cannot reach the engine (" + (e.cause?.code || e.name) + ").");
   }
-  const text = await res.text();
+  let text;
+  try { text = await res.text(); } catch (e) { late(e, ms, opts.hint); throw e; }
   let data = null;
   try { data = JSON.parse(text); } catch {
     for (const line of text.split(/\r?\n/)) if (line.startsWith("data:")) { try { data = JSON.parse(line.slice(5)); } catch { /* next */ } }
@@ -237,8 +248,8 @@ async function findTool(cfg, name) {
   return (await tools(cfg)).find(t => t.name === name) || (await tools(cfg, true)).find(t => t.name === name);
 }
 
-async function call(cfg, name, args) {
-  return rpc(cfg, "tools/call", { name, arguments: args });
+async function call(cfg, name, args, opts) {
+  return rpc(cfg, "tools/call", { name, arguments: args }, opts);
 }
 
 // --- rendering -------------------------------------------------------------------------------------------------------
@@ -465,9 +476,10 @@ async function appPost(cfg, file, form, target) {
   else if (jar && cfg.project) jar.generations = { [cfg.project]: readGeneration(cfg, cfg.project) };
   let res;
   try {
-    res = await fetch(target || cfg.app.replace(/\/$/, "") + "/" + encodeURIComponent(project(cfg, {})) + "/.json",
-      { method: "POST", headers, body: new URLSearchParams(form).toString(), redirect: "manual", signal: AbortSignal.timeout(900_000) });
+    res = await fetch(target || cfg.app.replace(/\/$/, "") + "/" + encodeURIComponent(cfg.project || project(cfg, {})) + "/.json",
+      { method: "POST", headers, body: new URLSearchParams(form).toString(), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (e) {
+    late(e, TIMEOUT_MS, "the Flow may still be running in the engine: check its effect before calling it again.");
     throw new Protocol("Cannot reach the project endpoint (" + (e.cause?.code || e.name) + ").");
   }
   // Node 18 can expose a combined header. Split at cookie pairs, keeping Expires dates intact.
@@ -558,11 +570,12 @@ function projectOf(dir) {
   }
 }
 
-// The option, then the configuration (C8O_PROJECT), then the project the working directory is in.
-function project(cfg, flags) {
-  const p = flags.project || cfg.project || projectOf(process.cwd())?.name;
-  if (!p) throw new Usage("No project: add --project <name>, set C8O_PROJECT, or work in the project's directory.");
-  return p;
+// The option, then the project the working directory is in, then the configuration (C8O_PROJECT): an agent that made a
+// second project and works in its folder runs that one, as the Legacy c8o does.
+function project(cfg, flags, optional) {
+  const p = flags.project || projectOf(process.cwd())?.name || cfg.project;
+  if (!p && !optional) throw new Usage("No project: add --project <name>, set C8O_PROJECT, or work in the project's directory.");
+  return p || "";
 }
 
 // The files of a check or a sync, as the engine reads them: relative to their project directory. A file in a project (a
@@ -671,7 +684,9 @@ async function main(argv) {
       const args = { project: files.project, dryRun: cmd === "check" };
       if (pos.length) args.paths = files.paths;
       if (flags.gateway) args.gateway = true;
-      const data = await call(cfg, "flow-source-sync", args);
+      const data = await call(cfg, "flow-source-sync", args, { hint: cmd === "sync"
+        ? "the sync goes on in the engine: run c8o check in a moment, it lists the files still to sync."
+        : "the engine may still be busy with a sync: run c8o check again in a moment." });
       const saved = data?.result?.structuredContent?.results;
       if (cmd === "sync" && Array.isArray(saved) && saved.some(e => e.applied && !failed(e.response))) newGeneration(cfg, args.project);
       const r = renderSync(data, cmd === "check");
@@ -683,10 +698,11 @@ async function main(argv) {
       // the whole result: the engine shortens a large one for a model's context (resultCompacted), which broke the
       // checks an agent pipes into node or jq (i199, L3: 200 categories); a shell reads what it asks for
       const data = await call(cfg, "code-run", { project: project(cfg, flags), name: pos[0], input,
-        detail: "full", includeFullResult: true, allowHugeResult: true });
+        detail: "full", includeFullResult: true, allowHugeResult: true },
+        { hint: "the Flow may still be running in the engine: check its effect before running it again." });
       if (flags.json) { json(data); return failed(data) ? 1 : 0; }
       const sc = data?.result?.structuredContent;
-      if (failed(data) || !sc) { emit(process.stderr, generic(data)); return failed(data) ? 1 : 0; }
+      if (failed(data) || !sc) { emit(process.stderr, generic(data) || "c8o: the engine answered without a result."); return 1; }
       emit(process.stdout, JSON.stringify("result" in sc ? sc.result : null, null, 2));
       // next is shown only with unsaved sources: it says where their list is
       const notes = Object.entries(sc).filter(([k, v]) => !["ok", "result", "qname", "revision"].includes(k)
@@ -783,18 +799,32 @@ async function main(argv) {
       return 0;
     }
     case "view": {
+      // within the shell limit: dev.sync waits for a starting viewer at most timeoutMs, then c8o view asks again
+      const deadline = Date.now() + (Number(process.env.C8O_VIEW_WAIT_MS) || 95_000);
       const args = { actionId: "dev.sync", ...kv, project: project(cfg, flags) };
-      let data = await call(cfg, "frontend-svelte-action", args);
-      const stopped = d => !failed(d) && !d?.result?.structuredContent?.openUrl && d?.result?.structuredContent?.status === "stopped";
+      const once = a => {
+        const timeoutMs = Math.max(1000, Math.min(90_000, deadline - Date.now() - 5000));
+        return call(cfg, "frontend-svelte-action", { timeoutMs, ...a }, { ms: timeoutMs + 20_000,
+          hint: "the viewer may still be starting: run c8o view again in a moment." });
+      };
+      let data = await once(args);
+      // not running: stopped after 2 min without a page open (i195), or exited by itself
+      const stopped = d => !failed(d) && !d?.result?.structuredContent?.openUrl && ["stopped", "exited"].includes(d?.result?.structuredContent?.status);
       if (args.actionId === "dev.sync" && stopped(data)) {
-        // the viewer stops after 2 min without a page open (i195): start it, then sync, as its answer says
-        const ensure = await call(cfg, "frontend-svelte-action", { actionId: "dev.ensure", wait: true, project: args.project });
+        // started in the background: dev.sync then waits for it, within the deadline
+        const ensure = await once({ actionId: "dev.ensure", wait: false, project: args.project });
         if (failed(ensure)) { emit(process.stderr, generic(ensure)); return 1; }
-        emit(process.stderr, "c8o: the viewer was stopped; started it (dev.ensure), then dev.sync.");
-        data = await call(cfg, "frontend-svelte-action", args);
+        emit(process.stderr, `c8o: the viewer was ${data.result.structuredContent.status}; started it again.`);
+        data = await once(args);
+      }
+      const starting = d => !failed(d) && !d?.result?.structuredContent?.openUrl && d?.result?.structuredContent?.pending === true;
+      while (args.actionId === "dev.sync" && starting(data) && deadline - Date.now() > 15_000) {
+        await new Promise(r => setTimeout(r, 2000));   // an answer without waiting (wait false, opening): no busy loop
+        data = await once(args);
       }
       if (flags.json) { json(data); return failed(data) || !data?.result?.structuredContent?.openUrl ? 1 : 0; }
       const sc = data?.result?.structuredContent || {};
+      if (!failed(data) && !sc.openUrl && sc.pending === true) { emit(process.stderr, "not ready: the viewer is still starting (c8o view again in a moment)."); return 1; }
       if (failed(data) || !sc.openUrl) { emit(process.stderr, generic(data) || "No viewer URL."); return 1; }
       const extra = Object.fromEntries(Object.entries(sc).filter(([k]) => !["ok", "openUrl"].includes(k)));
       emit(process.stdout, [sc.openUrl, Object.keys(extra).length ? JSON.stringify(extra, null, 2) : ""].filter(Boolean).join("\n"));
@@ -864,7 +894,7 @@ async function main(argv) {
         if (flags.into) throw new Usage("--name imports a template as a new project, --into references a library: give one of them.");
         args.importedProjectName = flags.name;
       } else {
-        into = flags.into || flags.project || cfg.project || projectOf(process.cwd())?.name || "";
+        into = flags.into || project(cfg, flags, true);
       }
       if (into) {
         // the import saves the project that references the library, from memory: file edits not synced would be lost
@@ -877,8 +907,11 @@ async function main(argv) {
         }
         args.targetProject = into;
       }
-      const data = await call(cfg, "marketplace-import", args);
+      const data = await call(cfg, "marketplace-import", args, { hint: "the import may go on in the engine: c8o project-list lists the projects; wait until it lists yours, never import it again." });
       const r = importLines(data, into);
+      // a new project: its files are the engine's, so the first c8o sync checks only what the agent changes after
+      if (args.importedProjectName && !r.bad && !failed(data))
+        await call(cfg, "flow-source-sync", { project: args.importedProjectName, paths: [], dryRun: true }).catch(() => null);
       if (flags.json) json(data); else emit(r.bad ? process.stderr : process.stdout, r.text);
       return r.bad ? 1 : 0;
     }
@@ -925,8 +958,9 @@ async function main(argv) {
       const { inputSchema } = await toolDetails(cfg, t);
       const properties = inputSchema?.properties;
       for (const key of plainKeys) args[key] = typedValue(key, args[key], properties?.[key]?.type);
-      if (properties?.project && args.project === undefined && (flags.project || cfg.project)) args.project = project(cfg, flags);
-      const data = t.more ? await call(cfg, "tools-more", { name: t.name, arguments: args }) : await call(cfg, cmd, args);
+      if (properties?.project && args.project === undefined && project(cfg, flags, true)) args.project = project(cfg, flags);
+      const hint = `the engine may still be working on ${t.name}: check its effect before calling it again.`;
+      const data = t.more ? await call(cfg, "tools-more", { name: t.name, arguments: args }, { hint }) : await call(cfg, cmd, args, { hint });
       if (flags.json) json(data); else emit(failed(data) ? process.stderr : process.stdout, generic(data));
       return failed(data) ? 1 : 0;
     }
