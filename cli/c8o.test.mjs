@@ -79,7 +79,7 @@ function answer(name, args) {
       entries: [{ name: "lib_csv_response", description: "CSV responses.", status: "available", topics: ["library"] }], suggestions: [], warnings: [] } };
   if (name === "marketplace-import") return { content: [{ type: "text", text: "OK." }], structuredContent: { status: "ready", importKind: args.importedProjectName ? "starter" : "library",
     importedProjectName: args.importedProjectName || args.project, library: args.project, projectDir: "/ws/projects/" + (args.importedProjectName || args.project),
-    importStatus: "imported", imported: true, referenceAdded: !!args.targetProject, referenceName: args.project, warnings: [] } };
+    importStatus: args.importedProjectName === "Existing" ? "already-loaded" : "imported", imported: true, referenceAdded: !!args.targetProject, referenceName: args.project, warnings: [] } };
   if (name === "flow-source-sync") {
     if (args.dryRun) return { content: [{ type: "text", text: "No changed source since the last sync." }],
       structuredContent: { ok: true, dryRun: true, results: [], summary: { checked: 0, applied: 0, refused: 0, rewritten: 0 } } };
@@ -97,6 +97,9 @@ function answer(name, args) {
     if (args.actionId === "dev.ensure") { viewerRunning.add(args.project); return { content: [], structuredContent: { status: "starting", pending: true } }; }
     if (args.project === "Exited" && !viewerRunning.has(args.project)) return { content: [], structuredContent: { generated: false, status: "exited",
       stopReason: "process-exited", next: "dev.ensure(wait:true)" } };
+    if (args.project === "Timeout") return { isError: true, content: [{ type: "text", text: "Error [FRONTEND_DEV_READY_TIMEOUT]" }],
+      structuredContent: { ok: false, status: "starting", pending: true, generated: false, next: "dev.ensure(wait:true)",
+        error: { code: "FRONTEND_DEV_READY_TIMEOUT", message: "Dev server is still preparing after 90000 ms." } } };
     if (args.project === "Slow") return { content: [], structuredContent: { ok: true, status: "starting", pending: true, generated: false } };
     if (args.project === "Stopped" && !viewerRunning.has(args.project)) return { content: [], structuredContent: { generated: false, status: "stopped",
       stopReason: "not-started", next: "dev.ensure(wait:true)" } };
@@ -176,7 +179,7 @@ async function startServer() {
       }
       const m = JSON.parse(body);
       calls.push({ url: req.url, headers: req.headers, body: m });
-      if (m.params?.arguments?.name === "slow") { setTimeout(() => res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [] } })), 3000); return; }
+      if (m.params?.arguments?.name === "slow" || m.params?.arguments?.project === "SlowSync") { setTimeout(() => res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [] } })), 3000); return; }
       if (m.params?.arguments?.name === "broken") { res.statusCode = 500; res.end("<html>oops</html>"); return; }
       if (m.params?.arguments?.name === "both") { res.end(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: {}, error: { code: 1 } })); return; }
       const result = m.method === "tools/list" ? { tools: TOOLS }
@@ -325,12 +328,22 @@ test("view: the URL first, extra arguments passed; no URL is a failure", async (
   assert.equal(r.code, 1);
   assert.equal(r.err, "not ready: the viewer is still starting (c8o view again in a moment).\n");
   assert.ok(calls.length - n >= 2 && calls.length - n <= 3, String(calls.length - n));
+  // the engine's own readiness deadline (an error with pending) is "not ready" too, not a failure to report
+  r = await c8o(["view", "--project", "Timeout"], { C8O_VIEW_WAIT_MS: "1000" });
+  assert.equal(r.code, 1);
+  assert.equal(r.err, "not ready: the viewer is still starting (c8o view again in a moment).\n");
 });
 
 test("deadline: past C8O_TIMEOUT_MS the command says what the engine may still do, and what to run next", async () => {
   let r = await c8o(["run", "slow"], { C8O_TIMEOUT_MS: "1000" });
   assert.equal(r.code, 2);
   assert.equal(r.err, "c8o: No answer from the engine within 1 s: the Flow may still be running in the engine: check its effect before running it again.\n");
+  // a sync past the deadline: the engine may still save, so the next c8o call starts a new context
+  const t = freshTmp();
+  r = await c8o(["sync", "--project", "SlowSync"], { C8O_TIMEOUT_MS: "1000", TMPDIR: t });
+  assert.equal(r.code, 2);
+  assert.match(r.err, /within 1 s: the sync goes on in the engine: run c8o check in a moment/);
+  assert.ok(readdirSync(join(t, "c8o-" + userInfo().uid)).some(f => f.startsWith("generation-")), "a new generation");
   r = await c8o(["run", "empty"]);
   assert.equal(r.code, 1, "a run without a result is no success");
   assert.equal(r.err, "c8o: the engine answered without a result.\n");
@@ -396,6 +409,10 @@ test("import: a template as a new project; a library into a project synced first
   assert.deepEqual(calls.slice(start).map(c => c.body.params), [
     { name: "marketplace-import", arguments: { project: "template_ngxBuilderIonic", importedProjectName: "Hello" } },
     { name: "flow-source-sync", arguments: { project: "Hello", paths: [], dryRun: true } }]);
+  // an existing project (already-loaded) keeps its sync state: its files may hold edits not synced yet
+  start = calls.length;
+  assert.equal((await c8o(["import", "template_ngxBuilderIonic", "--name", "Existing"])).code, 0);
+  assert.deepEqual(calls.slice(start).map(c => c.body.params.name), ["marketplace-import"]);
   start = calls.length;
   const library = await c8o(["import", "lib_csv_response"]);
   assert.equal(library.code, 0, library.err);

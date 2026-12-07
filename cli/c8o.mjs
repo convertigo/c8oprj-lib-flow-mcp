@@ -172,15 +172,18 @@ function parseArgs(argv, spec) {
 
 // A command answers within the shell limit of an agent (Vibe stops a command after 120 s): past this delay the engine
 // may go on, and the message says what to run next instead of a killed command without a word. C8O_TIMEOUT_MS changes it.
-const TIMEOUT_MS = Number(process.env.C8O_TIMEOUT_MS) || 100_000;
-function late(e, ms, hint) {
-  if (e?.name !== "TimeoutError") return false;
-  throw new Protocol(`No answer from the engine within ${Math.round(ms / 1000)} s${hint ? ": " + hint : "."}`);
+// The delay is the command's, not each call's: a command that chains calls (import, a generic tool) stops in time too.
+const TIMEOUT_MS = Number(process.env.C8O_TIMEOUT_MS) > 0 ? Number(process.env.C8O_TIMEOUT_MS) : 100_000;
+const STARTED = Date.now();
+const left = ms => Math.max(1000, Math.min(ms || TIMEOUT_MS, TIMEOUT_MS - (Date.now() - STARTED)));
+function late(e, hint) {
+  if (e?.name !== "TimeoutError" && e?.name !== "AbortError") return false;
+  throw new Protocol(`No answer from the engine within ${Math.round((Date.now() - STARTED) / 1000)} s${hint ? ": " + hint : "."}`);
 }
 
 let rpcId = 0;
 async function rpc(cfg, method, params, opts = {}) {
-  const ms = opts.ms || TIMEOUT_MS;
+  const ms = left(opts.ms);
   const url = new URL(cfg.url);
   url.searchParams.set("jsonOnly", "true");
   const headers = { ...cfg.headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream",
@@ -192,11 +195,11 @@ async function rpc(cfg, method, params, opts = {}) {
     res = await fetch(url, { method: "POST", headers, redirect: "error",
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params }), signal: AbortSignal.timeout(ms) });
   } catch (e) {
-    late(e, ms, opts.hint);
+    late(e, opts.hint);
     throw new Protocol("Cannot reach the engine (" + (e.cause?.code || e.name) + ").");
   }
   let text;
-  try { text = await res.text(); } catch (e) { late(e, ms, opts.hint); throw e; }
+  try { text = await res.text(); } catch (e) { late(e, opts.hint); throw e; }
   let data = null;
   try { data = JSON.parse(text); } catch {
     for (const line of text.split(/\r?\n/)) if (line.startsWith("data:")) { try { data = JSON.parse(line.slice(5)); } catch { /* next */ } }
@@ -466,7 +469,7 @@ function demoUrl(cfg) {
   return process.env.C8O_DEMO_URL || cfg.demo || (/\/app\/?$/.test(cfg.app || "") ? cfg.app.replace(/\/app\/?$/, "/demo-session") : "");
 }
 
-async function appPost(cfg, file, form, target) {
+async function appPost(cfg, file, form, target, hint) {
   if (!cfg.app && !target) throw new Usage("No HTTP endpoint of the project: set C8O_APP_URL or \"app\" in " + CONFIG_FILES + ".");
   const jar = file ? readJar(file) : null;
   const headers = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json, */*" };
@@ -477,9 +480,9 @@ async function appPost(cfg, file, form, target) {
   let res;
   try {
     res = await fetch(target || cfg.app.replace(/\/$/, "") + "/" + encodeURIComponent(cfg.project || project(cfg, {})) + "/.json",
-      { method: "POST", headers, body: new URLSearchParams(form).toString(), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      { method: "POST", headers, body: new URLSearchParams(form).toString(), redirect: "manual", signal: AbortSignal.timeout(left()) });
   } catch (e) {
-    late(e, TIMEOUT_MS, "the Flow may still be running in the engine: check its effect before calling it again.");
+    late(e, hint);
     throw new Protocol("Cannot reach the project endpoint (" + (e.cause?.code || e.name) + ").");
   }
   // Node 18 can expose a combined header. Split at cookie pairs, keeping Expires dates intact.
@@ -500,7 +503,9 @@ async function appPost(cfg, file, form, target) {
     else { jar.cookies[k] = v; jar.paths[k] = path ? path[1].trim() || "/" : "/"; }
   }
   if (jar) writeJar(file, jar);
-  return { status: res.status, setCookie, sentCookies: Boolean(cookie), text: await res.text() };
+  let text;
+  try { text = await res.text(); } catch (e) { late(e, hint); throw e; }
+  return { status: res.status, setCookie, sentCookies: Boolean(cookie), text };
 }
 
 // The answer of a tool of the Convertigo MCP that this endpoint relays (marketplace-list, marketplace-import): its fields,
@@ -684,9 +689,16 @@ async function main(argv) {
       const args = { project: files.project, dryRun: cmd === "check" };
       if (pos.length) args.paths = files.paths;
       if (flags.gateway) args.gateway = true;
-      const data = await call(cfg, "flow-source-sync", args, { hint: cmd === "sync"
-        ? "the sync goes on in the engine: run c8o check in a moment, it lists the files still to sync."
-        : "the engine may still be busy with a sync: run c8o check again in a moment." });
+      let data;
+      try {
+        data = await call(cfg, "flow-source-sync", args, { hint: cmd === "sync"
+          ? "the sync goes on in the engine: run c8o check in a moment, it lists the files still to sync (c8o check <path> checks only the files you name)."
+          : "the engine may still be busy with a sync: run c8o check again in a moment, or c8o check <path> for the files you changed." });
+      } catch (e) {
+        // the engine may save files after the deadline: the next c8o call starts a new context, as after a sync that saved
+        if (cmd === "sync" && e instanceof Protocol) newGeneration(cfg, args.project);
+        throw e;
+      }
       const saved = data?.result?.structuredContent?.results;
       if (cmd === "sync" && Array.isArray(saved) && saved.some(e => e.applied && !failed(e.response))) newGeneration(cfg, args.project);
       const r = renderSync(data, cmd === "check");
@@ -723,7 +735,8 @@ async function main(argv) {
         const jar = readJar(file), generation = readGeneration(cfg, projectName);
         if (generation && Object.keys(jar.cookies).length && jar.generations[projectName] !== generation) form.__context = "c8o-" + generation;
       }
-      const r = await appPost(Object.assign({}, cfg, { project: projectName }), file, form);
+      const r = await appPost(Object.assign({}, cfg, { project: projectName }), file, form, undefined,
+        "the Flow may still be running in the engine: check its effect before calling it again.");
       if (file && flags.end) writeJar(file, { cookies: {}, paths: {} });
       let body = r.text, output = r.text, bad = r.status >= 400;
       try {
@@ -817,14 +830,16 @@ async function main(argv) {
         emit(process.stderr, `c8o: the viewer was ${data.result.structuredContent.status}; started it again.`);
         data = await once(args);
       }
-      const starting = d => !failed(d) && !d?.result?.structuredContent?.openUrl && d?.result?.structuredContent?.pending === true;
+      // still starting: pending without a URL, or the engine's own readiness deadline (FRONTEND_DEV_READY_TIMEOUT)
+      const starting = d => { const sc = d?.result?.structuredContent || {};
+        return !sc.openUrl && sc.pending === true && (!failed(d) || sc.error?.code === "FRONTEND_DEV_READY_TIMEOUT"); };
       while (args.actionId === "dev.sync" && starting(data) && deadline - Date.now() > 15_000) {
         await new Promise(r => setTimeout(r, 2000));   // an answer without waiting (wait false, opening): no busy loop
         data = await once(args);
       }
       if (flags.json) { json(data); return failed(data) || !data?.result?.structuredContent?.openUrl ? 1 : 0; }
       const sc = data?.result?.structuredContent || {};
-      if (!failed(data) && !sc.openUrl && sc.pending === true) { emit(process.stderr, "not ready: the viewer is still starting (c8o view again in a moment)."); return 1; }
+      if (starting(data)) { emit(process.stderr, "not ready: the viewer is still starting (c8o view again in a moment)."); return 1; }
       if (failed(data) || !sc.openUrl) { emit(process.stderr, generic(data) || "No viewer URL."); return 1; }
       const extra = Object.fromEntries(Object.entries(sc).filter(([k]) => !["ok", "openUrl"].includes(k)));
       emit(process.stdout, [sc.openUrl, Object.keys(extra).length ? JSON.stringify(extra, null, 2) : ""].filter(Boolean).join("\n"));
@@ -907,12 +922,14 @@ async function main(argv) {
         }
         args.targetProject = into;
       }
-      const data = await call(cfg, "marketplace-import", args, { hint: "the import may go on in the engine: c8o project-list lists the projects; wait until it lists yours, never import it again." });
+      const name = args.importedProjectName || args.project;
+      const data = await call(cfg, "marketplace-import", args, { hint: `the import may go on in the engine: c8o project-list filter=${name} lists it once imported; wait for it, never import it again.` });
       const r = importLines(data, into);
-      // a new project: its files are the engine's, so the first c8o sync checks only what the agent changes after
-      if (args.importedProjectName && !r.bad && !failed(data))
-        await call(cfg, "flow-source-sync", { project: args.importedProjectName, paths: [], dryRun: true }).catch(() => null);
       if (flags.json) json(data); else emit(r.bad ? process.stderr : process.stdout, r.text);
+      // a project just created: its files are the engine's, so its first c8o sync checks only what changes after; never
+      // an existing one (already-loaded), whose files may hold edits not synced yet
+      if (args.importedProjectName && !r.bad && relayed(data).importStatus === "imported")
+        await call(cfg, "flow-source-sync", { project: args.importedProjectName, paths: [], dryRun: true }).catch(() => null);
       return r.bad ? 1 : 0;
     }
     case "guide": {
