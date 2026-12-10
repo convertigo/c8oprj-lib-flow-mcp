@@ -28,6 +28,7 @@ const TOOLS = [
   { name: "flow-resource-search", description: "Searches guides.", inputSchema: { type: "object", properties: { query: { type: "string" } } } },
   { name: "echo-secret", description: "Echoes.", inputSchema: { type: "object", properties: {} } },
   { name: "tools-more", description: "The tools outside this list.", inputSchema: { type: "object", properties: { name: { type: "string" } } } },
+  { name: "flow-project-bootstrap", description: "Creates a project.", inputSchema: { type: "object", properties: { project: { type: "string" } } } },
 ];
 const SKILL = "---\nname: convertigo-flow-cli\ndescription: Build or change a Flow project with c8o.\n---\n\n# Convertigo Flow with c8o\n";
 const MORE = [{ name: "scheduler-list", description: "Lists jobs." }, { name: "scheduler-apply", description: "Preview or save jobs." }];
@@ -120,6 +121,8 @@ function answer(name, args) {
     structuredContent: { error: { code: "UNKNOWN_BLOCK", ...(args.name === "sql.query" ?
       { details: { workspaceProviders: [SQL_PROVIDER], workspaceGuides: [SQL_GUIDE] } } :
       { hint: "Inspect json.object." }) } } };
+  if (name === "flow-project-bootstrap") return { content: [{ type: "text", text: "OK. keys: ok, project, projectDir, created. Use structuredContent for data." }],
+    structuredContent: { ok: true, project: args.project, projectDir: ".", created: true } };
   if (name === "scheduler-list") return { content: [{ type: "text", text: "OK. keys: ok, jobs. Use structuredContent for data." }],
     structuredContent: { ok: true, jobs: [{ name: "daily", project: args.project }] } };
   if (name === "scheduler-apply") return ok({ saved: args.dryRun === false }).result;
@@ -895,6 +898,37 @@ test("sync from the workspace: the project of each file, its path in that projec
   }
   assert.match(r.err, /is in no project/);
   assert.equal(calls.length, n, "a usage error never calls the engine");
+});
+
+test("options before the command, --name=value, and the folder of a new project from the agent's", async () => {
+  const ws = workspace();
+  for (const args of [["--project", "Other", "blocks", "object"], ["--project=Other", "blocks", "object"], ["blocks", "object", "--project=Other"],
+    ["--json", "--project", "Other", "blocks", "object"]]) {
+    const start = calls.length;
+    const r = await c8o(args, {}, ws);
+    assert.equal(r.code, 0, args.join(" ") + ": " + r.err);
+    assert.equal(calls[start].body.params.arguments.project, "Other", args.join(" "));
+  }
+  let r = await c8o(["blocks", "--json=x"], {}, ws);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--json takes no value/);
+  r = await c8o(["--namespace", "json", "blocks"], {}, ws);
+  assert.equal(r.code, 2, "only the options of every command go before it");
+  // the engine says "." (the project itself): from the workspace it is the project's folder, from inside it "."
+  r = await c8o(["flow-project-bootstrap", "project=Demo"], {}, ws);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /"projectDir": "Demo"/);
+  r = await c8o(["flow-project-bootstrap", "project=Demo"], {}, join(ws, "Demo"));
+  assert.match(r.out, /"projectDir": "\."/);
+  r = await c8o(["flow-project-bootstrap", "project=Demo"], {}, join(ws, "Demo", "_flow"));
+  assert.match(r.out, /"projectDir": "\.\."/);
+  r = await c8o(["flow-project-bootstrap", "project=Elsewhere"], {}, ws);
+  assert.match(r.out, /"projectDir": "\."/, "a project not on this machine: the engine's answer");
+  r = await c8o(["flow-project-bootstrap", "project=Demo", "--json"], {}, ws);
+  assert.equal(JSON.parse(r.out).structuredContent.projectDir, ".", "--json: the engine's answer");
+  r = await c8o(["blocks", "--project="], {}, ws);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--project needs a value/);
 });
 
 test("run: the option, then the project of the working directory, then C8O_PROJECT", async () => {

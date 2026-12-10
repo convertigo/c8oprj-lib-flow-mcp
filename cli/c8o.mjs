@@ -135,16 +135,21 @@ function parseArgs(argv, spec) {
     const a = argv[i];
     if (!rest && a === "--") { rest = true; continue; }
     if (!rest && a.startsWith("--")) {
-      const name = a.slice(2);
+      const eq = a.indexOf("=");   // --project=P as --project P
+      const name = eq > 2 ? a.slice(2, eq) : a.slice(2);
+      const inline = eq > 2 ? a.slice(eq + 1) : null;
       if (name === "json" || (name === "gateway" && spec.flags.includes("gateway")) || (spec.bool || []).includes(name)) {
+        if (inline !== null) throw new Usage("--" + name + " takes no value");
         flags[name] = true; continue;
       }
       if (name === "project" || spec.flags.includes(name)) {
+        if (inline === "") throw new Usage("--" + name + " needs a value");
+        if (inline !== null) { flags[name] = inline; continue; }
         if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) throw new Usage(a + " needs a value");
         flags[name] = argv[++i];
         continue;
       }
-      throw new Usage("Unknown option " + a + ". See c8o help.");
+      throw new Usage("Unknown option --" + name + ". See c8o help.");
     }
     const m = !rest && /^([A-Za-z_][\w.-]*)(:?=)([\s\S]*)$/.exec(a);
     if (m) {
@@ -661,8 +666,32 @@ function typedValue(key, value, type) {
   throw new Usage(`${key}= expects a ${type} value. Use ${key}:=<json> to supply an explicit JSON value.`);
 }
 
+// The options of every command before it, as git -C: c8o --project P guide x is c8o guide x --project P (ds6-A-flow,
+// 10/12: five "Too many arguments" before the agent went to the project's folder).
+function commandFirst(argv) {
+  let i = 0;
+  while (i < argv.length && (argv[i] === "--json" || argv[i].startsWith("--project=") || (argv[i] === "--project" && i + 1 < argv.length)))
+    i += argv[i] === "--project" ? 2 : 1;
+  return i && i < argv.length ? [argv[i], ...argv.slice(0, i), ...argv.slice(i + 1)] : argv;
+}
+
+// The engine answers projectDir relative to the project ("."): the text output says, from the agent's folder, where the
+// files of the project are when a project of that name is on this machine, in that folder, under it or above it
+// (ds6-A-flow, 10/12: bootstrapped from the workspace, the agent searched for them). --json keeps the engine's answer.
+function localProjectDir(data, name) {
+  const sc = data?.result?.structuredContent;
+  if (!sc || typeof sc.projectDir !== "string" || !name || isAbsolute(sc.projectDir)) return;
+  for (const dir of [join(process.cwd(), name), process.cwd()]) {
+    const found = projectOf(dir);
+    if (found && found.name === name) {
+      sc.projectDir = relative(process.cwd(), found.dir).split(sep).join("/") || ".";
+      return;
+    }
+  }
+}
+
 async function main(argv) {
-  const [cmd, ...rest] = argv;
+  const [cmd, ...rest] = commandFirst(argv);
   if (!cmd || cmd === "-h" || cmd === "--help" || (cmd === "help" && !rest.length)) { emit(process.stdout, USAGE); return 0; }
   if (cmd === "--version") { emit(process.stdout, VERSION); return 0; }
   if (cmd === "version") {
@@ -984,6 +1013,7 @@ async function main(argv) {
       if (properties?.project && args.project === undefined && project(cfg, flags, true)) args.project = project(cfg, flags);
       const hint = `the engine may still be working on ${t.name}: check its effect before calling it again.`;
       const data = t.more ? await call(cfg, "tools-more", { name: t.name, arguments: args }, { hint }) : await call(cfg, cmd, args, { hint });
+      if (t.name === "flow-project-bootstrap" && !flags.json) localProjectDir(data, data?.result?.structuredContent?.project || args.project);
       if (flags.json) json(data); else emit(failed(data) ? process.stderr : process.stdout, generic(data));
       return failed(data) ? 1 : 0;
     }
