@@ -360,8 +360,12 @@ test("blocks reuses the catalog filters and displays unknown-block guidance", as
   const start = calls.length;
   const listed = await c8o(["blocks", "object", "--namespace", "json"]);
   assert.equal(listed.code, 0);
-  assert.match(listed.out, /json\.object: Create an object\.\njson\.parse: Parse JSON\./);
-  assert.deepEqual(calls.slice(start).map(c => c.body.params), [
+  assert.match(listed.out, /json\.object: Create an object\.\njson\.parse: Parse JSON\.\n$/);
+  const byWord = await c8o(["blocks", "object"]);
+  assert.equal(byWord.code, 0, byWord.err);
+  assert.match(byWord.out, /json\.parse: Parse JSON\.\nPage widgets \(Text, Input, Button\.\.\.\) are not listed here: c8o block <Widget> gives a widget's contract\.\n$/);
+  assert.doesNotMatch((await c8o(["blocks"])).out, /Page widgets/);
+  assert.deepEqual(calls.slice(start, start + 2).map(c => c.body.params), [
     { name: "flow-catalog", arguments: { project: "P", detail: "summary", query: "object", namespace: "json" } },
     { name: "flow-catalog", arguments: { project: "P", detail: "summary", query: "object", namespace: "json", cursor: "next" } },
   ]);

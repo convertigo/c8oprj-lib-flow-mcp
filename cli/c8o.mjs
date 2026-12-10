@@ -33,7 +33,7 @@ const COMMAND_USAGE = `  c8o check [path...]          validate the changed files
                                --url <viewer URL> when the browser reaches the server at another address)
   c8o view [k=v...]            build the frontend (dev.sync) and print the viewer URL on the first line; a stopped
                                viewer is started first; "not ready" means c8o view again in a moment
-  c8o block <ns.name>          contract of a block (library or project)
+  c8o block <ns.name>          contract of a block (library or project), or of a page widget: c8o block Text
   c8o blocks [word]            list matching blocks; --namespace <ns> filters the catalog
   c8o marketplace [word]       search the marketplace of Convertigo projects (templates, legacy libraries; a capability
                                word such as csv, pdf or chart lists the libraries that provide it); --topic starter|library
@@ -313,6 +313,11 @@ function referenceCommands(projectName, providers) {
   return [...new Set(providers.map(provider => provider.project))].map(reference =>
     `c8o flow-project-reference project=${quote(projectName)} reference=${quote(reference)}`);
 }
+
+// The catalog lists the blocks of Flows, not the widgets of a page, whose contract c8o block gives too (ds4-B-flow, 10/12:
+// "c8o blocks text" found text.* blocks, then the agent read the library's sources for the Text widget): said after a
+// search by word in the whole catalog only
+const WIDGET_HINT = "Page widgets (Text, Input, Button...) are not listed here: c8o block <Widget> gives a widget's contract.";
 
 function workspaceBlockLines(providers, guides, commands) {
   return [
@@ -889,6 +894,7 @@ async function main(argv) {
       else emit(process.stdout, [
         ...blocks.map(block => [block.block, block.desc].filter(Boolean).join(": ")),
         ...workspaceBlockLines(workspaceProviders, workspaceGuides, commands),
+        ...(pos[0] && !flags.namespace ? [WIDGET_HINT] : []),
       ].join("\n"));
       return 0;
     }
