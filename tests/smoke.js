@@ -432,12 +432,11 @@ assertTrue(list.result.result.tools.some(function (tool) {
 var resourcePatchTool = list.result.result.tools.filter(function (tool) {
 	return tool.name === "flow-resource-patch";
 })[0];
-assertTrue(resourcePatchTool &&
-	resourcePatchTool.inputSchema.properties.scope.enum.indexOf("project") !== -1 &&
-	resourcePatchTool.inputSchema.properties.scope.enum.indexOf("engine-internal") !== -1 &&
-	resourcePatchTool.inputSchema.properties.scope.default === "project" &&
-	resourcePatchTool.inputSchema.properties.files.maxItems === 16,
-	"MCP Flow tools/list did not expose the bounded resource synchronization contract");
+// lib_flow_engine synchronization (scope:"engine-internal") is a development tool: the public schema does not show it
+assertTrue(resourcePatchTool && resourcePatchTool.inputSchema.properties.path &&
+	!resourcePatchTool.inputSchema.properties.scope && !resourcePatchTool.inputSchema.properties.files &&
+	!resourcePatchTool.inputSchema.properties.validate,
+	"MCP Flow tools/list must not advertise the engine-internal synchronization nor validate");
 assertTrue(list.result.result.tools.some(function (tool) {
 	return tool.name === "flow-output-schema";
 }) && list.result.result.tools.some(function (tool) {
@@ -1174,7 +1173,7 @@ assertTrue(qualifiedAuthoringPalette.result.result.structuredContent.ok === true
 	qualifiedAuthoringPalette.result.result.structuredContent.parentPath === "target::engine" &&
 	qualifiedAuthoringPalette.result.result.structuredContent.surface === "backend",
 	"MCP authoring-palette should derive project and focus from qualified parentPath");
-var frontendSveltePalette = callTool(137, "frontend-svelte-palette", {
+var frontendSveltePalette = callTool(137, "authoring-palette", { surface: "frontend", builder: "svelte",
 	projectDir: targetProjectDir,
 	engineSource: "version: 1\n",
 	focusPath: "engine"
@@ -1479,7 +1478,7 @@ assertTrue(frontendSvelteBoundedFullTree.detail === "inspect" &&
 	}) && JSON.stringify(frontendSvelteBoundedFullTree).indexOf('"definition"') === -1 &&
 	JSON.stringify(frontendSvelteBoundedFullTree).length < 100000,
 	"MCP frontend-svelte-tree should bound accidental full responses and ignore public internalDeep flags");
-var frontendSvelteMultiQueryPalette = callTool(1393, "frontend-svelte-palette", {
+var frontendSvelteMultiQueryPalette = callTool(1393, "authoring-palette", { surface: "frontend", builder: "svelte",
 	projectDir: targetProjectDir,
 	engineSource: frontendEngineSource,
 	focusPath: frontendSvelteInspectStructure.path,
@@ -1499,7 +1498,7 @@ var frontendSvelteTextPaletteItem = frontendSvelteMultiQueryPalette.result.resul
 })[0];
 // Compact palette results carry apply instead of a duplicate insert (0.1.51).
 // Compare the executable value with the full candidate's insertion contract.
-var frontendSvelteFullTextPalette = callTool(13931, "frontend-svelte-palette", {
+var frontendSvelteFullTextPalette = callTool(13931, "authoring-palette", { surface: "frontend", builder: "svelte",
 	projectDir: targetProjectDir,
 	engineSource: frontendEngineSource,
 	focusPath: frontendSvelteInspectStructure.path,
@@ -2310,7 +2309,7 @@ assertTrue(headlessPickerJson.indexOf('"value":"item"') !== -1 &&
 	headlessPickerJson.indexOf('"path":"description"') !== -1 &&
 	headlessPickerJson.indexOf('"type":"integer","scalar":true') !== -1,
 	"MCP picker should expose typed iteration item fields and the numeric index: " + headlessPickerJson);
-var headlessSourceGet = callTool(1408, "frontend-svelte-code-get", {
+var headlessSourceGet = callTool(1408, "code-get", { kind: "source",
 	project: "target",
 	projectDir: targetProjectDir,
 	sourceFile: headlessSourceFile
@@ -2375,11 +2374,11 @@ assertTrue(findCompactNode(frontendTreeAfterRouteCreation.result.result.structur
 var targetEngineFile = new java.io.File(targetDir, "_flow/engine.yaml");
 targetEngineFile.getParentFile().mkdirs();
 Packages.org.apache.commons.io.FileUtils.writeStringToFile(targetEngineFile, frontendEngineSource, "UTF-8");
-var frontendSourceGet = callTool(1381, "frontend-svelte-code-get", {
+var frontendSourceGet = callTool(1381, "code-get", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: "_flow/frontbuilder/svelte/model/Smoke/src/routes/+page.flow.svelte"
 });
-var frontendSourceBlocks = callTool(138101, "frontend-svelte-code-get", {
+var frontendSourceBlocks = callTool(138101, "code-get", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: "_flow/frontbuilder/svelte/model/Smoke/src/routes/+page.flow.svelte",
 	contractBlocks: ["Text", "Image", "ForEach", "PageShell", "Interval", "If", "Navigate"]
@@ -2425,23 +2424,23 @@ assertTrue(frontendSourceGet.result.result.structuredContent.ok === true &&
 	}),
 	"MCP frontend-svelte-code-get should return source, revision and a compact canonical authoring contract; portable=" +
 		JSON.stringify(frontendSourceGet.result.result.structuredContent.authoringContract.portableBlocks));
-var frontendRootSourceCheck = callTool(13811, "frontend-svelte-code-check", {
+var frontendRootSourceCheck = callTool(13811, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendSourceGet.result.result.structuredContent.sourceFile,
-	code: callTool(138111, "frontend-svelte-code-get", {
+	code: callTool(138111, "code-get", { kind: "source",
 		projectDir: targetProjectDir,
 		sourceFile: frontendSourceGet.result.result.structuredContent.sourceFile,
 		startLine: 1,
 		endLine: 100
 	}).result.result.structuredContent.code
 });
-var frontendDetailSourceGet = callTool(13812, "frontend-svelte-code-get", {
+var frontendDetailSourceGet = callTool(13812, "code-get", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: "_flow/frontbuilder/svelte/model/Smoke/src/routes/[projectId]/+page.flow.svelte",
 	startLine: 1,
 	endLine: 100
 });
-var frontendDetailSourceCheck = callTool(13813, "frontend-svelte-code-check", {
+var frontendDetailSourceCheck = callTool(13813, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendDetailSourceGet.result.result.structuredContent.sourceFile,
 	code: frontendDetailSourceGet.result.result.structuredContent.code
@@ -2479,7 +2478,7 @@ assertTrue(multiPageFrontend.hasRoutes === true &&
 		return warning.code === "FRONTEND_BINDING_LEGACY_STRING" && warning.path === "frontends.svelte.source";
 	}), "MCP flow-app-progress should summarize the complete multipage FrontAst projection: " +
 		JSON.stringify(multiPageFrontend));
-var frontendSourceInvalid = callTool(1382, "frontend-svelte-code-check", {
+var frontendSourceInvalid = callTool(1382, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2495,7 +2494,7 @@ assertTrue(frontendSourceInvalid.result.result.structuredContent.ok === false &&
 	frontendSourceInvalid.result.result.structuredContent.diagnostics.some(function (diagnostic) {
 		return diagnostic.code === "FRONTEND_DUPLICATE_ID";
 	}), "MCP frontend-svelte-code-check should diagnose duplicate low-code ids");
-var frontendSourceCanonicalIds = callTool(13819, "frontend-svelte-code-check", {
+var frontendSourceCanonicalIds = callTool(13819, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2516,7 +2515,7 @@ assertTrue(!frontendSourceCanonicalIds.result.result.structuredContent.diagnosti
 		(diagnostic.property === "id" || diagnostic.property === "source" || diagnostic.property === "format");
 }), "MCP frontend-svelte-code-check should accept canonical and hidden authoring properties: " +
 	JSON.stringify(frontendSourceCanonicalIds.result.result.structuredContent));
-var frontendSourceMemberExpressions = callTool(138195, "frontend-svelte-code-check", {
+var frontendSourceMemberExpressions = callTool(138195, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2535,7 +2534,7 @@ assertTrue(!frontendSourceMemberExpressions.result.result.structuredContent.diag
 	return diagnostic.code === "FRONTEND_PROPERTY_UNKNOWN" && diagnostic.property === "activeTab";
 }), "MCP frontend-svelte-code-check should not read member expressions as authored properties: " +
 	JSON.stringify(frontendSourceMemberExpressions.result.result.structuredContent));
-var frontendSourceUnknownProperty = callTool(13820, "frontend-svelte-code-check", {
+var frontendSourceUnknownProperty = callTool(13820, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2555,7 +2554,7 @@ assertTrue(frontendSourceUnknownProperty.result.result.structuredContent.ok === 
 	}).length === 2,
 	"MCP frontend-svelte-code-check should reject unknown catalog properties with accepted alternatives: " +
 		JSON.stringify(frontendSourceUnknownProperty.result.result.structuredContent));
-var frontendSourceUnknownVariableProperty = callTool(13821, "frontend-svelte-code-check", {
+var frontendSourceUnknownVariableProperty = callTool(13821, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2575,7 +2574,7 @@ assertTrue(frontendSourceUnknownVariableProperty.result.result.structuredContent
 			diagnostic.acceptedProperties.indexOf("value") !== -1;
 	}), "MCP frontend-svelte-code-check should reject Variable source and expose canonical value: " +
 		JSON.stringify(frontendSourceUnknownVariableProperty.result.result.structuredContent));
-var frontendSourceUnknownBlock = callTool(13822, "frontend-svelte-code-check", {
+var frontendSourceUnknownBlock = callTool(13822, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2595,7 +2594,7 @@ assertTrue(frontendSourceUnknownBlock.result.result.structuredContent.ok === fal
 			diagnostic.create.arguments.targets[0] === "frontend";
 	}), "MCP frontend-svelte-code-check should suggest a palette block or explicit frontend mock: " +
 		JSON.stringify(frontendSourceUnknownBlock.result.result.structuredContent));
-var frontendDisplayModeLegacyClass = callTool(13823, "frontend-svelte-code-check", {
+var frontendDisplayModeLegacyClass = callTool(13823, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2616,7 +2615,7 @@ Packages.org.apache.commons.io.FileUtils.writeStringToFile(frontendPageFile, [
 	"  </Structure>",
 	"</FlowComponent>"
 ].join("\n"), "UTF-8");
-var frontendSourceRecoveryCheck = callTool(13821, "frontend-svelte-code-check", {
+var frontendSourceRecoveryCheck = callTool(13821, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	code: [
 		FLOW_V2_HEADER,
@@ -2637,7 +2636,7 @@ var frontendSetCode = [
 	"</FlowComponent>",
 	""
 ].join("\n");
-var frontendSourceSet = callTool(1383, "frontend-svelte-code-set", {
+var frontendSourceSet = callTool(1383, "code-set", { kind: "source",
 	projectDir: targetProjectDir,
 	revision: frontendSourceRevision,
 	code: frontendSetCode
@@ -2648,7 +2647,7 @@ assertTrue(frontendSourceSet.result.result.structuredContent.written === true &&
 	frontendSourceSet.result.result.structuredContent.code === undefined &&
 	frontendSourceSet.result.result.structuredContent.sourceChars > 0,
 	"MCP frontend-svelte-code-set should persist source and return a compact response");
-var frontendSourcePatch = callTool(1384, "frontend-svelte-code-patch", {
+var frontendSourcePatch = callTool(1384, "code-patch", { kind: "source",
 	projectDir: targetProjectDir,
 	revision: frontendSourceSetRevision,
 	codepatch: [
@@ -2662,7 +2661,7 @@ var frontendSourcePatch = callTool(1384, "frontend-svelte-code-patch", {
 		" </FlowComponent>"
 	].join("\n")
 });
-var frontendSourceAfterPatch = callTool(13841, "frontend-svelte-code-get", {
+var frontendSourceAfterPatch = callTool(13841, "code-get", { kind: "source",
 	projectDir: targetProjectDir
 });
 assertTrue(frontendSourcePatch.result.result.structuredContent.written === true &&
@@ -2707,14 +2706,14 @@ var frontendSourceRangeInvalid = callTool(13844, "code-get", {
 assertTrue(frontendSourceRangeInvalid.result.result.structuredContent.error &&
 	frontendSourceRangeInvalid.result.result.structuredContent.error.code === "FRONTEND_SOURCE_RANGE_INVALID",
 	"MCP ranged code-get should reject invalid one-based bounds");
-var frontendSourceStale = callTool(1385, "frontend-svelte-code-set", {
+var frontendSourceStale = callTool(1385, "code-set", { kind: "source",
 	projectDir: targetProjectDir,
 	revision: frontendSourceRevision,
 	code: frontendSetCode
 });
 assertTrue(frontendSourceStale.result.result.structuredContent.error,
 	"MCP frontend-svelte-code-set should reject a stale revision");
-var frontendSourceImplicit = callTool(1386, "frontend-svelte-code-get", {
+var frontendSourceImplicit = callTool(1386, "code-get", { kind: "source",
 	projectDir: targetProjectDir
 });
 var frontendStarterTags = frontendSourceImplicit.result.result.structuredContent.authoringContract.availableBlocks;
@@ -2734,7 +2733,7 @@ assertTrue(frontendSourceImplicit.result.result.structuredContent.ok === true &&
 		"_flow/frontbuilder/svelte/model/Smoke/src/app.flow.css",
 	"MCP frontend-svelte-code-get should expose reactive state, lifecycle, action and visual root contracts");
 var frontendCssRelative = "_flow/frontbuilder/svelte/model/Smoke/src/app.flow.css";
-var frontendCssMissing = callTool(13861, "frontend-svelte-code-get", {
+var frontendCssMissing = callTool(13861, "code-get", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative
 });
@@ -2743,13 +2742,13 @@ assertTrue(frontendCssMissing.result.result.structuredContent.ok === true &&
 	frontendCssMissing.result.result.structuredContent.code === "" &&
 	frontendCssMissing.result.result.structuredContent.revision === null,
 	"MCP frontend-svelte-code-get should describe a missing canonical app stylesheet without failing");
-var frontendCssSet = callTool(1387, "frontend-svelte-code-set", {
+var frontendCssSet = callTool(1387, "code-set", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative,
 	code: ".clock-shell {\n  background: linear-gradient(#052e16, #4ade80);\n}\n"
 });
 var frontendCssRevision = frontendCssSet.result.result.structuredContent.revision;
-var frontendCssGet = callTool(1388, "frontend-svelte-code-get", {
+var frontendCssGet = callTool(1388, "code-get", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative
 });
@@ -2759,7 +2758,7 @@ assertTrue(frontendCssSet.result.result.structuredContent.written === true &&
 	frontendCssGet.result.result.structuredContent.code.indexOf(".clock-shell") !== -1 &&
 	frontendCssGet.result.result.structuredContent.authoringContract === undefined,
 	"MCP frontend-svelte-code tools should revision-write and read the source-backed app stylesheet");
-var frontendCssInvalid = callTool(1389, "frontend-svelte-code-check", {
+var frontendCssInvalid = callTool(1389, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative,
 	code: ".clock-shell { color: white;\n"
@@ -2768,7 +2767,7 @@ assertTrue(frontendCssInvalid.result.result.structuredContent.ok === false &&
 	frontendCssInvalid.result.result.structuredContent.diagnostics.some(function (diagnostic) {
 		return diagnostic.code === "FRONTEND_CSS_UNBALANCED_BLOCK";
 	}), "MCP frontend-svelte-code-check should reject structurally invalid app CSS");
-var frontendCssLiteralTheme = callTool(13889, "frontend-svelte-code-check", {
+var frontendCssLiteralTheme = callTool(13889, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative,
 	code: ".shell { color: #111827; background: #f8fafc; border-color: #cbd5e1; box-shadow: 0 0 1rem rgb(15 23 42 / .2); }\n" +
@@ -2779,7 +2778,7 @@ assertTrue(frontendCssLiteralTheme.result.result.structuredContent.ok === true &
 	frontendCssLiteralTheme.result.result.structuredContent.diagnostics.some(function (diagnostic) {
 		return diagnostic.code === "FLOW_THEME_TOKENS_UNUSED";
 	}), "MCP frontend-svelte-code-check should warn when application colors bypass Flow theme tokens");
-var frontendCssSemanticTheme = callTool(138891, "frontend-svelte-code-check", {
+var frontendCssSemanticTheme = callTool(138891, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative,
 	code: ".shell { color: var(--flow-color-text); background: var(--flow-color-background); }\n"
@@ -2787,7 +2786,7 @@ var frontendCssSemanticTheme = callTool(138891, "frontend-svelte-code-check", {
 assertTrue(frontendCssSemanticTheme.result.result.structuredContent.ok === true &&
 	frontendCssSemanticTheme.result.result.structuredContent.warningCount === 0,
 	"MCP frontend-svelte-code-check should accept application CSS consuming Flow theme tokens");
-var frontendCssPrivateTheme = callTool(138892, "frontend-svelte-code-check", {
+var frontendCssPrivateTheme = callTool(138892, "code-check", { kind: "source",
 	projectDir: targetProjectDir,
 	sourceFile: frontendCssRelative,
 	code: ".shell { color: var(--crm-text); background: var(--crm-background); border-color: var(--crm-border); }\n" +

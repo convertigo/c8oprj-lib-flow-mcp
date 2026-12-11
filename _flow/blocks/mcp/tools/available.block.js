@@ -589,31 +589,11 @@ const _meta = {
 				type: "string",
 				description: "hash returned by flow-resource-get or by the previous flow-resource-patch of this resource; a resource changed since is refused (RESOURCE_BASE_HASH_MISMATCH). Required with content, and with fromFile over an existing resource."
 			};
-			schema.properties.scope = {
-				type: "string",
-				enum: ["project", "engine-internal"],
-				default: "project",
-				description: "Project patches use path+patch. engine-internal performs a bounded, staged and revision-checked lib_flow_engine synchronization."
-			};
-			schema.properties.revision = {
-				type: "string",
-				description: "Target Git commit id required by engine-internal synchronization."
-			};
-			schema.properties.files = {
-				type: "array",
-				maxItems: 16,
-				description: "engine-internal only: complete files with path, content, current baseHash and target sha256.",
-				items: {
-					type: "object",
-					required: ["path", "content", "baseHash", "sha256"],
-					properties: {
-						path: { type: "string" },
-						content: { type: "string" },
-						baseHash: { type: "string" },
-						sha256: { type: "string" }
-					}
-				}
-			};
+			// scope:"engine-internal" (lib_flow_engine synchronization) is a development tool: it is not advertised.
+			delete schema.properties.scope;
+			delete schema.properties.revision;
+			delete schema.properties.files;
+			delete schema.properties.validate;
 		}
 		if (/^(?:flow-)?code-promote$/.test(String(toolName || "")) && schema.properties.revision) {
 			schema.properties.revision.description = "Optional for the unique current working copy, checked again before saving. Required with supplied code; a stale explicit revision is always refused.";

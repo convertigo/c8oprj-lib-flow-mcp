@@ -65,7 +65,7 @@ var home='_flow/frontbuilder/svelte/model/Headless/src/routes/+page.flow.svelte'
 IO.writeStringToFile(new File(targetDir,home),'<script module>export const _flow={sourceVersion:2};</script><FlowComponent $$id="home"><Structure /></FlowComponent>','UTF-8');
 IO.writeStringToFile(new File(targetDir,'_flow/engine.yaml'),engineDefinition(home),'UTF-8');
 var file='_flow/frontbuilder/svelte/model/Headless/src/routes/new/+page.flow.svelte';
-function rejected(code,expected){var out=callTool(1,'frontend-svelte-code-set',{project:'target',projectDir:targetProjectDir,sourceFile:file,code:code});
+function rejected(code,expected){var out=callTool(1,'code-set',{kind:'source',project:'target',projectDir:targetProjectDir,sourceFile:file,code:code});
  assertTrue(out.error && (out.error.code===expected || JSON.stringify(out).indexOf(expected)>=0),'new code-set must reject '+expected+': '+JSON.stringify(out));
  assertTrue(!new File(targetDir,file).exists(),'refused new page must not be written');}
 var header='<script module>export const _flow={sourceVersion:2};</script><FlowComponent $$id="new">';

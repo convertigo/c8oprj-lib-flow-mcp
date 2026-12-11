@@ -85,6 +85,19 @@ const _meta = {
 		return "";
 	}
 
+	// Internal blocks reached through a public tool are not callable by their own name (audit 11/12, A.7): a client
+	// calls the public tool. The flow-token-* operations stay: a hidden surface of the administration page (WEB_ADMIN).
+	function internalToolHint(name) {
+		var source = /^frontend-svelte-code-([a-z]+)$/.exec(name);
+		if (source) return "Call code-" + source[1] + " with sourceFile (the .flow.svelte or .flow.css path).";
+		if (name === "frontend-svelte-palette") return "Call authoring-palette with surface:\"frontend\".";
+		if (name === "code-dispatch") return "Call code-get, code-set, code-patch, code-check or code-rg.";
+		if (name === "flow-library-search") return "Call authoring-palette with a query, or flow-project-reference to add a library.";
+		var flowCode = /^flow-(?:block-)?code-([a-z]+)$/.exec(name);
+		if (flowCode) return "Call code-" + flowCode[1] + ".";
+		return "";
+	}
+
 	function firstSentence(text) {
 		text = String(text || "");
 		var end = text.search(/\.(\s|$)/);
@@ -136,6 +149,10 @@ const _meta = {
 					? "Prove the page with the browser tools of your host (Playwright) on the openUrl of dev.open or dev.sync: execute the acceptance.calls plan of openBuilt, then walk its paths and each acceptance criterion as its user would (flow://guide/frontend-svelte/proof); one screenshot for a visual check."
 					: "Use the tools of your list; tools-more({}) lists the others.",
 				details: { relayed: true } } };
+		}
+		var internal = internalToolHint(name);
+		if (internal) {
+			return { error: { code: "UNKNOWN_TOOL", message: name + " is an internal operation, not a tool.", hint: internal } };
 		}
 		var closest = closestTools(name, more.map(function (tool) { return tool.name; }).concat(mcp.coreToolNames()));
 		return { error: { code: "UNKNOWN_TOOL", message: "Unknown Flow MCP tool: " + name + ".",
@@ -203,7 +220,7 @@ const _meta = {
 			});
 		blockIds.forEach(function (blockId) {
 			var name = toolName(blockId);
-			if (name) {
+			if (name && !internalToolHint(name)) {
 				map[name] = blockId;
 			}
 		});
@@ -408,7 +425,9 @@ const _meta = {
 				} else {
 					response = block
 						? callTool(ctx, name, request, out)
-						: mcp.toolError(request, { code: "FLOW_MCP_TOOL_ERROR", message: "Unknown Flow MCP tool: " + name }, ctx);
+						: mcp.toolError(request, internalToolHint(name)
+							? { code: "UNKNOWN_TOOL", message: name + " is an internal operation, not a tool.", hint: internalToolHint(name) }
+							: { code: "FLOW_MCP_TOOL_ERROR", message: "Unknown Flow MCP tool: " + name }, ctx);
 					if (name === "flow-resource-get") {
 						response = mcpResourceThroughTool(ctx, mcp, request, response) || projectPathThroughTool(ctx, mcp, request, response, block) || response;
 					}

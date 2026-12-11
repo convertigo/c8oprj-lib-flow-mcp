@@ -79,7 +79,7 @@ One correction is written: a slot or an engine attribute with one dollar
 `nodes:` stays refused, as it may be a business property.
 
 For a v3 source, `code-promote` keeps the submitted text unchanged. Studio tree
-edits cannot render a v3 source through the prototype bridge. Its
+edits (properties, palette, moves) apply to a v3 source too and keep it v3. Its
 answer includes `linted`, `changedLines` and the text-hash `revision`. An
 unchanged text keeps its revision; continue with it without another `code-get`.
 The v2 formatter is idempotent, with code width 120.

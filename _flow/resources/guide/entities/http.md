@@ -82,8 +82,9 @@ Identifiers/revisions stay text, including int64 above 2^53; dates stay ISO.
 `checkAccess: true` applies the policy scope and the optional model restrictions,
 including `Possédé` and `visibleTo`. Trusted calls default to `false` and do not
 apply those access restrictions; their public caller must protect them.
-A hidden row and an absent row answer the same 404 `ENTITY_NOT_FOUND`, and a
-refusal answers 200 with an `ENTITY_*` code. This facade imposes `FORBIDDEN` for
+A hidden row and an absent row answer the same HTTP status 404 with the
+`ENTITY_NOT_FOUND` code in the error envelope, and a refusal answers HTTP 200 with
+an `ENTITY_*` code in the envelope. This facade imposes `FORBIDDEN` for
 both rows, so another user's row is never unmasked. Adapt only the facade's JSON
 keys to your contract.
 

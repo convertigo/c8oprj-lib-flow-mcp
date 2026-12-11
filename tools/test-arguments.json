@@ -1,6 +1,7 @@
 {
   "engineFirst": [
     "authoring-headless.js",
+    "mcp-closed-doors.js",
     "authoring-mutate-shapes.js",
     "block-contract-pointers.js",
     "experience-push.js",

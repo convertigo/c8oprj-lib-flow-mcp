@@ -31,10 +31,10 @@ Before writing pages that display, create or edit entity data, read `flow://guid
    Its guard belongs to the application; the library imposes none.
 8. Add the private BookingRule hook of `flow://guide/multipage-entities/access`. It locks the room, checks overlap
    across all owners, and throws on refusal; data and audit roll back together.
-   For an imposed 409, use HttpBookingRule from the entities guide instead.
+   For an imposed HTTP status 409, use HttpBookingRule from the entities guide instead.
 9. Expose only the named Flows your HTTP contract needs: guard the session,
    validate inputs, call entity.list/read/save/delete with checkAccess:true,
-   translate known errors, then return exact keys. A refusal answers 200 with an `ENTITY_*` code; a hidden and an absent row answer the same 404 `ENTITY_NOT_FOUND`.
+   translate known errors, then return exact keys. A refusal answers HTTP 200 with an `ENTITY_*` code in the envelope; a hidden and an absent row answer the same HTTP status 404 with the `ENTITY_NOT_FOUND` code.
 10. Add EntityTable/EntityForm without targetProject: they use this application
     EntityGateway. Put New in its Toolbar, guarded by context.permissions.create;
     wire select to the form and saved/deleted to refresh, as in `flow://guide/multipage-entities/pages`.

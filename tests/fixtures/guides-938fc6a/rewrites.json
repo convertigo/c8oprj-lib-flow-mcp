@@ -533,7 +533,7 @@
  {
   "family": "entities",
   "old": "Its hidden/absent-row 404 becomes 403 **for both** in this contract: do not\nunmask another user's row to distinguish them. If the contract requires 404,\nkeep that code instead. Adapt only the facade's JSON keys to your contract.",
-  "new": "A hidden row and an absent row answer the same 404 `ENTITY_NOT_FOUND`, and a\nrefusal answers 200 with an `ENTITY_*` code. This facade imposes `FORBIDDEN` for\nboth rows, so another user's row is never unmasked. Adapt only the facade's JSON\nkeys to your contract."
+  "new": "A hidden row and an absent row answer the same HTTP status 404 with the\n`ENTITY_NOT_FOUND` code in the error envelope, and a refusal answers HTTP 200 with\nan `ENTITY_*` code in the envelope. This facade imposes `FORBIDDEN` for\nboth rows, so another user's row is never unmasked. Adapt only the facade's JSON\nkeys to your contract."
  },
  {
   "family": "entities",
@@ -1140,5 +1140,10 @@
   "family": "entities",
   "old": "The target project references `lib_flow_entity`, the SQL and CRUD data libraries, and the Svelte frontbuilder.",
   "new": "The target project references `lib_flow_entity`, `lib_flow_sql`, `lib_flow_crud_data` and the Svelte frontbuilder: later, one more `flow-project-bootstrap` adds them; the schema comes from the model, no SQL to write."
+ },
+ {
+  "family": "start",
+  "old": "still unknown (`GetFeed requestable call sort`);",
+  "new": "still unknown;"
  }
 ]

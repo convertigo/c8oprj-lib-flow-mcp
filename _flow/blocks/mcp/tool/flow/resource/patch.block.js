@@ -435,6 +435,20 @@ const _meta = {
 	// content, the whole new text. lib_flow_engine then writes that text as one replacement hunk checked against the
 	// hash read here, with its own path rules, validation and working copy guard.
 	function patchProjectResource(ctx, args) {
+		// The tool never skips the engine validation: validate is not forwarded (a refused file stays refused).
+		args = Object.assign({}, args);
+		delete args.validate;
+		// Pages, layouts, components and their styles have their own contract, checked before writing by the code tools.
+		var sourcePath = String(args.path || "").trim();
+		// the path as the engine reads it: "\\" is "/", an empty or "." segment is nothing ("a.flow.svelte/" is that file)
+		var lastSegment = sourcePath.replace(/\\/g, "/").split("/").filter(function (part) {
+			return part !== "" && part !== ".";
+		}).pop() || "";
+		if (/\.flow\.(?:svelte|css)$/i.test(lastSegment.trim())) {
+			throw failure("RESOURCE_PATH_NOT_ALLOWED", sourcePath + " is a frontend source: flow-resource-patch does not write it.",
+				"Use code-get then code-set or code-patch with sourceFile:\"" + sourcePath + "\" (its contract is checked before writing), "
+				+ "or authoring-mutate with surface:\"frontend\".");
+		}
 		if (filled(args.baseContent)) {
 			return ctx.resourcePatch(args);
 		}

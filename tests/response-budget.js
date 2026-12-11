@@ -426,7 +426,7 @@ try {
   check(staleChar.isError===true && /STALE_REVISION/.test(staleChar.structuredContent.error.code),
     'stale character range is rejected after the source becomes short');
   FU.writeStringToFile(new File(project,page),source,'UTF-8');
-  var legacyResponse = call('frontend-svelte-code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page});
+  var legacyResponse = call('code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page});
   var legacy = legacyResponse.structuredContent;
   check(legacy.authoringContract && legacy.authoringContract.blocks && legacy.authoringContract.blocks.length,
     'The direct frontend source tool retains its established starter contract');
@@ -440,16 +440,16 @@ try {
   var longResponse = call('code-get', {project:'App',projectDir:String(project.getCanonicalPath()),sourceFile:page,kind:'source'});
   check(length(longResponse) < 16000 && longResponse.structuredContent.partial === true &&
     /startChar/.test(longResponse.structuredContent.next || ''), 'long code-get must page below 16000: ' + length(longResponse));
-  var longLegacy = call('frontend-svelte-code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page});
+  var longLegacy = call('code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page});
   check(length(longLegacy) < 16000 && longLegacy.structuredContent.partial === true,
     'long legacy frontend-svelte-code-get must page below 16000: ' + length(longLegacy));
   var oneLine = '<script module>export const _flow = {sourceVersion:2};</script><FlowComponent $$id="home"><Structure><Text $$id="long" text="' +
     new Array(19000).join('x') + '" /></Structure></FlowComponent>';
   FU.writeStringToFile(new File(project, page), oneLine, 'UTF-8');
-  var legacyFirst = call('frontend-svelte-code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page,startChar:0});
+  var legacyFirst = call('code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page,startChar:0});
   check(length(legacyFirst) < 16000 && legacyFirst.structuredContent.partial === true &&
     legacyFirst.structuredContent.endChar > 0, 'single-line legacy read must return a bounded character range');
-  var legacyNext = call('frontend-svelte-code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page,
+  var legacyNext = call('code-get', {projectDir:String(project.getCanonicalPath()),sourceFile:page,
     startChar:legacyFirst.structuredContent.endChar,revision:legacyFirst.structuredContent.revision});
   check(length(legacyNext) < 16000 && legacyNext.structuredContent.startChar === legacyFirst.structuredContent.endChar,
     'single-line legacy read must continue at the returned character offset');

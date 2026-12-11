@@ -1,6 +1,6 @@
 # Flow MCP Start
 
-Start here: which guide to read next, the source contract in five rules and the default backend loop; project rules are in `flow://guide/start/rules`.
+Start here. One rule: a developer maintains this project in the Studio, without an agent; each step is a block with typed properties, free code only in a leaf (`code` block, helper, component).
 
 For browser verification, `browser_wait_for.time` is in **seconds**, at most 30: use `2`, never `2000`.
 
@@ -73,7 +73,7 @@ Accounts, sign-in and roles: reference `lib_UserManager` and read
    An application from a specification first writes its acceptance table
    (criterion, path, seen), then fills it on the screen.
 5. Use `flow-search` only after the first draft, when a block or pattern is
-   still unknown (`GetFeed requestable call sort`); `kind:"sample"` matches
+   still unknown; `kind:"sample"` matches
    are private `sample_*` Flows.
 6. Use `flow-requestable-list` / `flow-requestable-schema` only when a legacy
    sequence or transaction shape is needed.

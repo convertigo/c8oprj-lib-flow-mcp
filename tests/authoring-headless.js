@@ -248,7 +248,7 @@ try {
 	});
 	assertTrue(bindings.ok === true && bindings.mutationCount === 5,
 		"MCP did not edit Source/Expression, move and delete");
-	var canonical = callTool(8, "frontend-svelte-code-get", {
+	var canonical = callTool(8, "code-get", { kind: "source",
 		project: "target",
 		projectDir: targetProjectDir,
 		sourceFile: absoluteSourceFile

@@ -142,8 +142,7 @@ Patch it with the returned hash (`baseHash`), first with `dryRun:true`, to add
 private directories such as `/docs/flow-port/`. Creation uses the SHA-256 of
 an empty file. The API preserves `/_flow/` and every existing ignore rule;
 it refuses removing rules, adding unignore (`!`) rules, deleting the file,
-control characters and files over 64 KiB. These safeguards still apply with
-`validate:false`. Other root dotfiles and paths outside the project remain
+control characters and files over 64 KiB. Other root dotfiles and paths outside the project remain
 inaccessible. Private material belongs under an excluded directory; public
 assets stay outside it. A literal path containing `input.csv` is text, not an
 undeclared Flow input.
