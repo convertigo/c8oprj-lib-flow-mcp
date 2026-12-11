@@ -92,7 +92,8 @@ test("the CLI skill opens with a sources example that publishes and calls its pu
   assert.match(example, /accessibility:\s*"public"/);
   assert.ok(example.includes("function " + name + "("));
   assert.match(example, /return\s+\{[^}]+\}/);
-  assert.match(example, new RegExp("\\bc8o check\\b.*?\\bc8o sync\\b.*?\\bc8o call " + name + "\\b"));
+  // c8o sync validates the files before it saves them: the example needs no separate c8o check (CLI 0.7.0)
+  assert.match(example, new RegExp("\\bc8o sync\\b.*?\\bc8o call " + name + "\\b"));
 });
 
 test("numeric output guidance checks a large decimal as a JSON number", () => {
