@@ -13,10 +13,10 @@ included; an array means one of, `null` an empty value, an absent value is
 `gte`, `lt`, `lte`, grouped by `{and:[...]}` / `{or:[...]}`. A `null` bound is
 open: `between` `["2026-03-01", null]` reads as `gte`. A decimal bound is exact
 text or a finite JSON number (`355.25`). Do not use `rows`
-as the whole list without checking `hasMore`: `code-set` warns
-`ENTITY_LIST_PAGE_UNCHECKED`, and a run that gets a partial page without an
-offset warns `ENTITY_LIST_INCOMPLETE`. The first is a heuristic on the source text:
-it can miss a case (false negatives) and never proves that a list is complete.
+as the whole list without checking `hasMore`. The source check reports
+`FLOWSCRIPT_LIST_PAGE_UNCHECKED` as information when a fixed or default page
+reaches the response as rows without pagination metadata. A run that gets
+a partial page without an offset warns `ENTITY_LIST_INCOMPLETE`.
 
 ```javascript
 const page = entity.list({
