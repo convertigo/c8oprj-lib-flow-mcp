@@ -95,6 +95,7 @@ function SearchTools({ input, config, result }) {
 ```
 
 - `$$id` names each object once; `@.SearchTools.items` is the last result of the Flow, `@page.text` a State, `@tool.name` the current item.
+- Quotes hold one text or one `@` reference; a computed value goes between braces, without `@`: `text={"Free: " + tool.free}`.
 - `Status` shows the wait and the refusal of the action `searchTools`.
 
 ## The test
