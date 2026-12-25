@@ -20,7 +20,7 @@ try {
 	assert(valid.ok, "the example compiles: " + JSON.stringify(valid));
 	function run(input) { return api("flowCodeRun", { name: name, code: code, input: input, includeTrace: false }); }
 	var all = run({});
-	assert(all.ok && all.result.total === 3 && all.result.items.length === 3, "without input, the defaults list everything: " + JSON.stringify(all));
+	assert(all.ok && all.result.total === 3 && all.result.items.map(function (item) { return item.name; }).join() === "Band saw,Bench grinder,Hand drill", "without input, the defaults list everything, sorted: " + JSON.stringify(all));
 	var saw = run({ text: " SAW " });
 	assert(saw.ok && saw.result.total === 1 && saw.result.items[0].name === "Band saw", "the search ignores case and spaces: " + JSON.stringify(saw));
 	var metal = run({ room: "Metal" });

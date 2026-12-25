@@ -1006,7 +1006,10 @@ async function main(argv) {
       const data = await call(cfg, "flow-resource-get", { uri: guideUri(pos[0]), format: "text" });
       if (flags.json) json(data);
       else if (failed(data)) emit(process.stderr, texts(data).join("\n"));
-      else emit(process.stdout, (data.result?.content || []).filter(c => c.type === "text").map(c => c.text).join("\n\n"));
+      else emit(process.stdout, (data.result?.content || []).filter(c => c.type === "text").map(c => c.text).join("\n\n")
+        // the closing lines the server writes name the contract tools of an MCP client
+        .replace(/ \(contract: `flow-block-get`\)\.$/m, " (contract: `c8o block <name>`).")
+        .replace(/ \(contract: `code-get` with `contractBlocks`\)\.$/m, " (contract: `c8o block <Name>`)."));
       return failed(data) ? 1 : 0;
     }
     case "skill": {

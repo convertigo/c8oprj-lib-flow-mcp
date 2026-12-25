@@ -9,16 +9,50 @@ import { pathToFileURL } from "node:url";
 
 const provider = process.env.FLOW_FRONTBUILDER_RESOURCE_ROOT!;
 const guides = process.env.FLOW_GUIDE_TEST_ROOT || resolve(import.meta.dirname, "../../_flow/resources/guide");
-const { layoutPageFixture } = await import(pathToFileURL(resolve(provider, "src-builder/generatedLayoutFixture.ts")).href);
+const { layoutPageFixture: mountPage } = await import(pathToFileURL(resolve(provider, "src-builder/generatedLayoutFixture.ts")).href);
 const { describeDocument, loadDocument } = await import(pathToFileURL(resolve(provider, "src-builder/frontDocument.ts")).href);
 const { generateSvelteProject } = await import(pathToFileURL(resolve(provider, "src-builder/generateSvelteProject.ts")).href);
-const { compile } = createRequire(resolve(provider, "package.json"))("svelte/compiler");
+const { compile, parse } = createRequire(resolve(provider, "package.json"))("svelte/compiler");
 const engine = process.env.FLOW_ENGINE_RESOURCE_ROOT!;
 const entity = ["lib_flow_entity", "c8oprj-lib-flow-entity"]
   .map(name => resolve(import.meta.dirname, "../../..", name))
   .find(path => existsSync(path));
 const blankLayout = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="root"><Structure><PageContent $$id="content" /></Structure></FlowComponent>';
 const blankPage = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="home"><Structure><Text $$id="homeText" text="Home" /></Structure></FlowComponent>';
+
+// The engine refuses a property the widget does not have when the page is saved (blocks/frontend/svelte/source.block.js);
+// the provider alone mounts it without a word. Every page mounted here is held to that rule.
+function unknownProperties(doc: any, source: string) {
+  const widgets = new Map((describeDocument(doc).palette as Array<Record<string, any>>).filter(item => item.tag && item.properties)
+    .map(item => [String(item.tag), Object.keys(item.properties)]));
+  const unknown: string[] = [];
+  const visit = (node: any) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const accepted = node.type === "Component" ? widgets.get(node.name) : undefined;
+    if (accepted) for (const attribute of node.attributes) {
+      const name = String(attribute.name || "");
+      if (name && name !== "id" && !name.startsWith("$$") && !accepted.includes(name)) unknown.push(`<${node.name}> ${name}`);
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(parse(source, { modern: true }).fragment);
+  return { unknown, widgets };
+}
+
+async function layoutPageFixture(t: any, layout: string, page: string, ...rest: any[]) {
+  const f = await mountPage(t, layout, page, ...rest);
+  for (const source of [layout, page]) assert.deepEqual(unknownProperties(f.doc, source).unknown, []);
+  return f;
+}
+
+test("a property the widget does not have is seen, as the engine refuses it", async t => {
+  const page = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="home"><Structure><Text $$id="t" as="h1" text="Home" /></Structure></FlowComponent>';
+  const { doc } = await mountPage(t, blankLayout, page, {});
+  const { unknown, widgets } = unknownProperties(doc, page);
+  assert.ok(widgets.size > 40, "the widgets of the palette: " + widgets.size);
+  assert.deepEqual(unknown, ["<Text> as"]);
+});
 
 function tableNamed(document: Document, name: string) {
   const table = Array.from(document.querySelectorAll("table"))

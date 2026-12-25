@@ -24,11 +24,13 @@ function SearchTools({ input, config, result }) {
     throw { code: "TEXT_TOO_LONG", message: "Search with 40 characters at most." }
   }
   const tools = [
-    { id: 1, name: "Band saw", room: "Wood", free: 2 },
-    { id: 2, name: "Hand drill", room: "Wood", free: 0 },
-    { id: 3, name: "Bench grinder", room: "Metal", free: 1 },
+    { id: 1, name: "Hand drill", room: "Wood", free: 0 },
+    { id: 2, name: "Bench grinder", room: "Metal", free: 1 },
+    { id: 3, name: "Band saw", room: "Wood", free: 2 },
   ]
-  const items = tools.filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(text))
+  const items = tools
+    .filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(text))
+    .toSorted((a, b) => a.name.localeCompare(b.name))
   return { items, total: items.length }
 }
 ```
@@ -36,6 +38,7 @@ function SearchTools({ input, config, result }) {
 - `accessibility: "public"` lets a page or a client call the Flow; without it the Flow is private.
 - An input arrives as text over HTTP: declare its type and its default.
 - A Flow does all the work on the data; the page calls it and shows its result.
+- A list is filtered, mapped and sorted by one-expression arrows: `toSorted`, never `sort`; other methods in `c8o guide authoring/collections`.
 - An outside service: `http.get({ url })`, its address in `config.*` of `_flow/engine.yaml`, never called by the browser.
 - Data to keep between calls: not a list in the Flow, `c8o guide entities`.
 
@@ -57,7 +60,7 @@ function SearchTools({ input, config, result }) {
   </Variables>
   <Structure>
     <PageShell $$id="shell" maxWidth="960px" padding="24px" gap="16px"><Children>
-      <Text $$id="title" as="h1" text="Workshop tools" />
+      <Heading $$id="title" level="1" text="Workshop tools" />
       <Form $$id="search" ariaLabel="Search tools">
         <Children>
           <Input $$id="textInput" label="Name" bind:value={page.text} />
@@ -76,7 +79,7 @@ function SearchTools({ input, config, result }) {
       <ForEach $$id="tools" source="@.SearchTools.items" context="tool">
         <Children>
           <Card $$id="toolCard" padding="16px"><Children>
-            <Text $$id="toolName" as="h2" text="@tool.name" />
+            <Heading $$id="toolName" level="2" text="@tool.name" />
             <Text $$id="toolRoom" text="@tool.room" />
             <Text $$id="toolFree" text={"Free: " + tool.free} />
           </Children></Card>
@@ -99,7 +102,8 @@ function SearchTools({ input, config, result }) {
 ```sh
 c8o sync                          # validates and saves both files, REFUSED says the line and the fix
 c8o run SearchTools text=saw      # the result as JSON
-c8o view                          # the page's address, to open in the browser
+c8o view                          # the page's address while you work, to open in the browser
+c8o frontend-svelte-action actionId=build   # for an address to hand over: <server>/convertigo/projects/<Project>/DisplayObjects/mobile/
 ```
 
 A block or a widget you miss: `c8o blocks <word>`, then `c8o block <Name>` for its properties.
