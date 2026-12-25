@@ -64,8 +64,8 @@ function SearchTools({ input, config, result }) {
       <Form $$id="search" ariaLabel="Search tools">
         <Children>
           <Input $$id="textInput" label="Name" bind:value={page.text} />
-          <Select $$id="roomSelect" label="Room" bind:value={page.room}
-            options={[{ value: "", label: "All rooms" }, { value: "Wood", label: "Wood" }, { value: "Metal", label: "Metal" }]} />
+          <Select $$id="roomSelect" label="Room" placeholder="All rooms" bind:value={page.room}
+            options={[{ value: "Wood", label: "Wood" }, { value: "Metal", label: "Metal" }]} />
           <Button $$id="searchButton" label="Search" type="submit" />
         </Children>
         <Events><OnSubmit $$id="submit"><Actions>
