@@ -83,7 +83,9 @@ test("the first throw example also shows how to return exact public error fields
 test("the CLI skill opens with a sources example that publishes and calls its public Flow", () => {
   const skill = readFileSync(join(__dirname, "../_flow/resources/skills/convertigo-flow-cli/SKILL.md"), "utf8");
   assert.ok(Buffer.byteLength(skill) < 4500, "CLI skill exceeds its byte budget");
-  assert.equal(skill.match(/`(c8o [^`]+)`/)?.[1], "c8o guide sources");
+  // a new project first: its creation, then the application to imitate (26/12: 14 to 17 requests of reading before the first file)
+  assert.deepEqual(Array.from(skill.matchAll(/`(c8o [^`]+)`/g), match => match[1]).slice(0, 3),
+    ["c8o create <Project>", "c8o guide example", "c8o guide sources"]);
   const example = guide("sources.md").split(" ## ")[1] ?? "";
   const name = example.match(/_flow\/flows\/(\w+)\.flow\.js/)?.[1];
   assert.ok(name, "missing Flow filename");

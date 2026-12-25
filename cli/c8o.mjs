@@ -9,7 +9,9 @@ import { join, resolve, dirname, relative, isAbsolute, sep } from "node:path";
 
 const VERSION = "0.7.0";
 const COMMON_OPTIONS = "Options: --json (the whole result as JSON), --project <name>, -- (end of options).";
-const COMMAND_USAGE = `  c8o check [path...]          validate the changed files (or the given ones) without saving them
+const COMMAND_USAGE = `  c8o create <Project>         create a project with its home page, and say which files to write and what to run next
+                               --no-page for Flows only
+  c8o check [path...]          validate the changed files (or the given ones) without saving them
                                --gateway also checks the data model, if present
   c8o sync [path...]           validate and save them; --gateway also creates the EntityGateway of the data model
   c8o run <flow> [k=v...]      run a Flow in the engine, without a user session (a test run, private Flows too); k:=<json> for a typed value, --input '<json>' for the whole input
@@ -41,8 +43,8 @@ const COMMAND_USAGE = `  c8o check [path...]          validate the changed files
   c8o import <entry>           import a marketplace entry: a template as a new project (--name <Project>), or a library
                                referenced by --into <project> (default: the project); the import saves that project:
                                refused while its files differ from the last c8o sync
-  c8o guide [path|uri]         a guide as the engine serves it (default: start, with the tree of guides; aliases
-                               and flow://lib/... resolved); a file path .../guide/<path>.md reads that guide
+  c8o guide [path|uri]         a guide as the engine serves it: c8o guide example, a small whole application to imitate
+                               (default: start, with the tree of guides; aliases and flow://lib/... resolved); a file path .../guide/<path>.md reads that guide
   c8o tools [word]             list the engine tools
   c8o skill [--install <dir>]  the skill of this command, as this engine serves it; --install writes
                                <dir>/convertigo-flow-cli/SKILL.md (a skills folder: ~/.codex/skills, ~/.claude/skills...)
@@ -61,6 +63,7 @@ Paths are project-relative: _flow/flows/<Flow>.flow.js, _flow/blocks/<ns>/<name>
 
 // Options and key=value arguments each command accepts (positional: number allowed).
 const COMMANDS = {
+  create: { pos: 1, min: 1, flags: [], bool: ["no-page"], kv: false },
   check: { pos: Infinity, flags: ["gateway"], kv: false },
   sync: { pos: Infinity, flags: ["gateway"], kv: false },
   run: { pos: 1, min: 1, flags: ["input"], kv: true },
@@ -690,6 +693,26 @@ function localProjectDir(data, name) {
   }
 }
 
+// The engine's answer to flow-project-bootstrap speaks of code-set and revisions, for a client without the files. Here
+// the agent writes files: which ones, from its folder, and the commands that come next.
+function createdLines(sc) {
+  const name = sc.project, local = sc.projectDir !== "." || projectOf(process.cwd())?.name === name;
+  const prefix = local && sc.projectDir !== "." ? sc.projectDir + "/" : "";
+  const page = sc.studioTarget?.sourcePath;
+  const out = [sc.created ? `${name}: created${prefix ? " in " + sc.projectDir : ""}${sc.devStarting ? ", its viewer is starting" : ""}.`
+    : `${name}: exists already, its files are kept.`];
+  if (!local) out.push("Its files are not under this folder: find them on the machine of the engine.");
+  out.push("Files to write:");
+  if (page) out.push(`  ${prefix}${page}  (the home page, there already)`);
+  out.push(`  ${prefix}_flow/flows/<Flow>.flow.js`);
+  out.push("Next:", "  c8o guide example  a small whole application to imitate: a Flow, its page and its test",
+    `  ${prefix ? "cd " + sc.projectDir + " && " : ""}c8o sync  validates and saves the files you wrote; a refusal says the line and the fix`,
+    `  c8o run <Flow> key=value  then ${page ? "c8o view, the address of the page" : "c8o call <Flow> key=value, as a client"}`,
+    "Data to keep between calls: c8o guide entities. Open another guide only for what the example does not show.");
+  for (const w of sc.warnings || []) out.push("warning: " + (w.message || show(w)));
+  return out.join("\n");
+}
+
 async function main(argv) {
   const [cmd, ...rest] = commandFirst(argv);
   if (!cmd || cmd === "-h" || cmd === "--help" || (cmd === "help" && !rest.length)) { emit(process.stdout, USAGE); return 0; }
@@ -717,6 +740,18 @@ async function main(argv) {
   const cfg = config();
   secret = cfg.token;
   switch (cmd) {
+    case "create": {
+      const data = await call(cfg, "flow-project-bootstrap", { project: pos[0], ui: !flags["no-page"] },
+        { hint: `the engine may still be creating ${pos[0]}: look for its folder before you create it again.` });
+      const sc = data?.result?.structuredContent;
+      if (flags.json) json(data);
+      else if (failed(data) || !sc) emit(process.stderr, generic(data) || "c8o: the engine answered without a result.");
+      else {
+        localProjectDir(data, sc.project);
+        emit(process.stdout, createdLines(sc));
+      }
+      return failed(data) || !sc ? 1 : 0;
+    }
     case "check":
     case "sync": {
       const files = sourcePaths(cfg, flags, pos);

@@ -1,12 +1,14 @@
 ---
 name: convertigo-flow-cli
-description: Build or change a Convertigo Flow project as files on disk with the c8o command, without an MCP client. Use on the files of a Flow project (_flow/flows, _flow/blocks, .flow.svelte pages) when c8o is on the PATH, to check, sync, run and view it, read its guides and call any engine tool.
+description: Create or change a Convertigo Flow project as files on disk with the c8o command, without an MCP client. Use on the files of a Flow project (_flow/flows, _flow/blocks, .flow.svelte pages) when c8o is on the PATH, to check, sync, run and view it, and read its guides.
 ---
 
 # Convertigo Flow with c8o
 
-Start with `c8o guide sources` to create or edit a Flow.
-Project files are authoritative. List commands with `c8o help`.
+New project: `c8o create <Project>` says which files to write, then
+`c8o guide example` shows a whole small application to imitate.
+Existing project: read its files, then `c8o guide sources`.
+Project files are authoritative. Commands: `c8o help`.
 
 ## The files
 
@@ -59,15 +61,12 @@ Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.
 
 ## Guides and tools
 
-- `c8o guide` is the start guide and its tree; `c8o guide sources`
-  explains this mode and how to read the other guides in it;
-  `flow://guide/<path>` is `c8o guide <path>`, `flow://lib/...` is
-  `c8o guide flow://lib/...`.
-- Before editing, read the relevant guide: `c8o guide sql` for direct SQL,
-  `c8o guide authoring/source` for public Flow accessibility and
-  `c8o guide authoring/data` for HTTP inputs, status and error body,
-  `c8o guide entities` for entities,
-  or `c8o guide frontend-svelte/loop` for Svelte.
+- `c8o guide` gives the tree of guides; `flow://guide/<path>` is
+  `c8o guide <path>`, `flow://lib/...` is `c8o guide flow://lib/...`.
+- For what the example does not show, one guide: `c8o guide entities` for
+  stored data, `c8o guide sql` for direct SQL, `c8o guide authoring/source`
+  for Flow accessibility, `c8o guide authoring/data` for HTTP errors,
+  `c8o guide frontend-svelte/loop` for pages.
 - Find blocks with `c8o blocks <word>` or `--namespace <ns>`; a library's
   blocks enter the catalog once the project references it.
 - `c8o marketplace <word>`, `c8o import <entry>` (`c8o help import`):

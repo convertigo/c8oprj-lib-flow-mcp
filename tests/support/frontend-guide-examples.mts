@@ -86,6 +86,29 @@ test("the documented login Form compiles with Children, bound State and visible 
   assert.deepEqual(f.errors, []);
 });
 
+test("the page of the example guide searches with its Flow, shows the items, the empty list and the refusal", async t => {
+  const page = await example("example", "toolsPage");
+  const flow = /```javascript\n([\s\S]*?)```/.exec(await family("example"))![1];
+  const inputs = Array.from(flow.slice(flow.indexOf("inputs:"), flow.indexOf("function ")).matchAll(/^    (\w+): \{/gm), match => match[1]);
+  const answers = { ".SearchTools": { items: [{ id: 1, name: "Band saw", room: "Wood", free: 2 }], total: 1 } } as Record<string, unknown>;
+  const f = await layoutPageFixture(t, blankLayout, page, answers);
+  assert.deepEqual(f.doc.diagnostics, []);
+  assert.equal(f.calls.filter((call: string) => call === ".SearchTools").length, 1, "the page loads the list once");
+  assert.match(f.text(), /Band saw\s*Wood\s*Free: 2/);
+  const pause = () => new Promise(done => f.dom.window.setTimeout(done, 70));
+  const document = f.dom.window.document;
+  const input = document.querySelector("input") as HTMLInputElement;
+  input.value = "drill";
+  input.dispatchEvent(new f.dom.window.Event("input", { bubbles: true }));
+  answers[".SearchTools"] = { items: [], total: 0 };
+  (document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+  await pause();
+  assert.deepEqual(Object.keys(f.requests.at(-1).parameters).sort(), inputs.sort(), "the page sends the inputs the Flow declares");
+  assert.equal(f.requests.at(-1).parameters.text, "drill");
+  assert.match(f.text(), /No tool matches\./);
+  assert.deepEqual(f.errors, []);
+});
+
 test("the documented server table sends paging, filter and sort parameters to the Flow", async t => {
   const page = await example("frontend-svelte", "serverBookings");
   const rows = (start: number) => Array.from({ length: 10 }, (_, index) => ({ id: start + index, room: `Room ${start + index}` }));

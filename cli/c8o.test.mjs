@@ -122,7 +122,9 @@ function answer(name, args) {
       { details: { workspaceProviders: [SQL_PROVIDER], workspaceGuides: [SQL_GUIDE] } } :
       { hint: "Inspect json.object." }) } } };
   if (name === "flow-project-bootstrap") return { content: [{ type: "text", text: "OK. keys: ok, project, projectDir, created. Use structuredContent for data." }],
-    structuredContent: { ok: true, project: args.project, projectDir: ".", created: true } };
+    structuredContent: { ok: true, project: args.project, projectDir: ".", created: args.project !== "Known", devStarting: args.ui === true,
+      ...(args.ui ? { studioTarget: { sourcePath: `_flow/frontbuilder/svelte/model/${args.project}/src/routes/+page.flow.svelte` } } : {}),
+      next: "Project is ready. Continue with project configuration or code-set." } };
   if (name === "scheduler-list") return { content: [{ type: "text", text: "OK. keys: ok, jobs. Use structuredContent for data." }],
     structuredContent: { ok: true, jobs: [{ name: "daily", project: args.project }] } };
   if (name === "scheduler-apply") return ok({ saved: args.dryRun === false }).result;
@@ -929,6 +931,31 @@ test("options before the command, --name=value, and the folder of a new project 
   r = await c8o(["blocks", "--project="], {}, ws);
   assert.equal(r.code, 2);
   assert.match(r.err, /--project needs a value/);
+});
+
+test("create: the files to write from the agent's folder, and the next commands; nothing of the MCP's words", async () => {
+  const ws = workspace();
+  let start = calls.length, r = await c8o(["create", "Demo"], {}, ws);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(calls[start].body.params, { name: "flow-project-bootstrap", arguments: { project: "Demo", ui: true } });
+  assert.match(r.out, /^Demo: created in Demo, its viewer is starting\.$/m);
+  assert.match(r.out, /^  Demo\/_flow\/frontbuilder\/svelte\/model\/Demo\/src\/routes\/\+page\.flow\.svelte /m);
+  assert.match(r.out, /^  Demo\/_flow\/flows\/<Flow>\.flow\.js$/m);
+  assert.match(r.out, /^  c8o guide example /m);
+  assert.match(r.out, /^  cd Demo && c8o sync /m);
+  assert.doesNotMatch(r.out, /code-set|revision|studioTarget/);
+  start = calls.length;
+  r = await c8o(["create", "Demo", "--no-page"], {}, ws);
+  assert.equal(calls[start].body.params.arguments.ui, false);
+  assert.doesNotMatch(r.out, /home page|c8o view/);
+  r = await c8o(["create", "Elsewhere"], {}, ws);
+  assert.match(r.out, /not under this folder/);
+  r = await c8o(["create", "Known"], {}, ws);
+  assert.match(r.out, /^Known: exists already, its files are kept\.$/m);
+  r = await c8o(["create", "Demo", "--json"], {}, ws);
+  assert.equal(JSON.parse(r.out).structuredContent.projectDir, ".", "--json: the engine's answer");
+  r = await c8o(["create"], {}, ws);
+  assert.equal(r.code, 2);
 });
 
 test("run: the option, then the project of the working directory, then C8O_PROJECT", async () => {
