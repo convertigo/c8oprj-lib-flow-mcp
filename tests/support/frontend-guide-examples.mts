@@ -128,7 +128,7 @@ test("the page of the example guide searches with its Flow, shows the items, the
   const f = await layoutPageFixture(t, blankLayout, page, answers);
   assert.deepEqual(f.doc.diagnostics, []);
   assert.equal(f.calls.filter((call: string) => call === ".SearchTools").length, 1, "the page loads the list once");
-  assert.match(f.text(), /Band saw\s*Wood\s*Free: 2/);
+  assert.match(f.text(), /Tools found: 1\s*Band saw\s*Wood\s*Free: 2/);
   const pause = () => new Promise(done => f.dom.window.setTimeout(done, 70));
   const document = f.dom.window.document;
   const input = document.querySelector("input") as HTMLInputElement;
@@ -139,8 +139,14 @@ test("the page of the example guide searches with its Flow, shows the items, the
   await pause();
   assert.deepEqual(Object.keys(f.requests.at(-1).parameters).sort(), inputs.sort(), "the page sends the inputs the Flow declares");
   assert.equal(f.requests.at(-1).parameters.text, "drill");
-  assert.match(f.text(), /No tool matches\./);
+  assert.match(f.text(), /Tools found: 0\s*No tool matches\./);
   assert.deepEqual(f.errors, []);
+  answers[".SearchTools"] = { error: { code: "TEXT_TOO_LONG", message: "Search with 40 characters at most." } };
+  (document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+  await pause();
+  assert.match(f.text(), /Search with 40 characters at most\./, "a refusal shows its sentence");
+  assert.match(f.text(), /Tools found: 0/, "a refusal keeps the page readable: " + f.text());
+  assert.deepEqual(f.errors, ["Flow search:onsubmit stopped at action searchTools: Search with 40 characters at most."]);
 });
 
 test("the documented server table sends paging, filter and sort parameters to the Flow", async t => {

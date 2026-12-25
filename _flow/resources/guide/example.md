@@ -38,6 +38,7 @@ function SearchTools({ input, config, result }) {
 - `accessibility: "public"` lets a page or a client call the Flow; without it the Flow is private.
 - An input arrives as text over HTTP: declare its type and its default.
 - A Flow does all the work on the data; the page calls it and shows its result.
+- Constants and lists stand inside the function; outside it, only `_flow`, `flow.import` and other functions.
 - A list is filtered, mapped and sorted by one-expression arrows: `toSorted`, never `sort`; other methods in `c8o guide authoring/collections`.
 - An outside service: `http.get({ url })`, its address in `config.*` of `_flow/engine.yaml`, never called by the browser.
 - Data to keep between calls: not a list in the Flow, `c8o guide entities`.
@@ -57,6 +58,7 @@ function SearchTools({ input, config, result }) {
   <Variables>
     <State $$id="text" type="string" value="" />
     <State $$id="room" type="string" value="" />
+    <State $$id="found" value={{}} />
   </Variables>
   <Structure>
     <PageShell $$id="shell" maxWidth="960px" padding="24px" gap="16px"><Children>
@@ -69,14 +71,15 @@ function SearchTools({ input, config, result }) {
           <Button $$id="searchButton" label="Search" type="submit" />
         </Children>
         <Events><OnSubmit $$id="submit"><Actions>
-          <CallSequence $$id="searchTools" requestable=".SearchTools"><Variables>
+          <CallSequence $$id="searchTools" requestable=".SearchTools" $$out="page.found"><Variables>
             <Variable name="text" value="@page.text" />
             <Variable name="room" value="@page.room" />
           </Variables></CallSequence>
         </Actions></OnSubmit></Events>
       </Form>
       <Status $$id="searchStatus" actionId="searchTools" />
-      <ForEach $$id="tools" source="@.SearchTools.items" context="tool">
+      <Text $$id="count" text={"Tools found: " + (page.found.total ?? 0)} />
+      <ForEach $$id="tools" source="@page.found.items" context="tool">
         <Children>
           <Card $$id="toolCard" padding="16px"><Children>
             <Heading $$id="toolName" level="2" text="@tool.name" />
@@ -89,13 +92,14 @@ function SearchTools({ input, config, result }) {
     </Children></PageShell>
   </Structure>
   <Events><OnMount $$id="load"><Actions>
-    <CallSequence $$id="firstSearch" requestable=".SearchTools" />
+    <CallSequence $$id="firstSearch" requestable=".SearchTools" $$out="page.found" />
   </Actions></OnMount></Events>
 </FlowComponent>
 ```
 
-- `$$id` names each object once; `@.SearchTools.items` is the last result of the Flow, `@page.text` a State, `@tool.name` the current item.
-- Quotes hold one text or one `@` reference; a computed value goes between braces, without `@`: `text={"Free: " + tool.free}`.
+- `$$id` names each object once. `$$out="page.found"` keeps the answer of the Flow in a State.
+- Between quotes, one text or one whole `@` path: `"@page.found.items"`, `"@tool.name"`, or `"@.SearchTools.total"`, the last answer, without a State.
+- A computed value goes between braces, where `@` does not exist: `{"Free: " + tool.free}`, `{"Tools found: " + (page.found.total ?? 0)}`.
 - `Status` shows the wait and the refusal of the action `searchTools`.
 
 ## The test
