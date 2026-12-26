@@ -23,7 +23,8 @@ try {
  var engine=eval(read(__flowEngineDir+'/Engine.js')),source=read(String(mcpDir.getAbsolutePath())+'/_flow/flows/McpServer.flow.js'),calls=0;
  function call(name,args){var e=JSON.parse(engine.run(JSON.stringify({flowSource:source,includeTrace:false,input:{request:JSON.stringify({jsonrpc:'2.0',id:++calls,method:'tools/call',params:{name:name,arguments:args}})}})));
   if(!(e.ok===true&&e.result&&e.result.result))throw Error(name+' failed: '+JSON.stringify(e).substring(0,400));return e.result.result.structuredContent;}
- FU.writeStringToFile(new File(target,'c8oProject.yaml'),'convertigo: 8.5.0.m006\n↓ReadApp [core.Project]:\n  version: 1.0\n  ↓entities [references.ProjectSchemaReference]:\n    projectName: lib_flow_entity\n','UTF-8');
+ // the references flow-project-bootstrap adds with lib_flow_entity: its blocks compile with them only
+ FU.writeStringToFile(new File(target,'c8oProject.yaml'),'convertigo: 8.5.0.m006\n↓ReadApp [core.Project]:\n  version: 1.0\n  ↓entities [references.ProjectSchemaReference]:\n    projectName: lib_flow_entity\n  ↓sql [references.ProjectSchemaReference]:\n    projectName: lib_flow_sql\n  ↓data [references.ProjectSchemaReference]:\n    projectName: lib_flow_crud_data\n','UTF-8');
  var got=call('flow-block-get',{projectDir:String(target.getAbsolutePath()),name:'entity.read'});
  var options=got&&got.ok&&got.block&&got.block.properties&&got.block.properties.options;
  var d=String(options&&options.description||'');
