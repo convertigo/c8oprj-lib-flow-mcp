@@ -109,6 +109,9 @@ function answer(name, args) {
   }
   if (name === "flow-resource-get" && args.uri === "flow://skills/convertigo-flow-cli/SKILL")
     return { content: [{ type: "text", text: SKILL }] };
+  // the closing lines as _flow/lib/mcp.js writes them
+  if (name === "flow-resource-get" && args.uri === "flow://guide/closing") return { content: [{ type: "text", text: "# Closing\nCall `flow-block-get` first." +
+    "\nRelated blocks: `http.get` (contract: `flow-block-get`).\nRelated components: `Text` (contract: `code-get` with `contractBlocks`).\n" }] };
   if (name === "flow-resource-get") return { content: [{ type: "text", text: "# Guide " + args.uri + "\nkeys: kept as written" }] };
   if (name === "flow-catalog" && args.namespace === "sql") return ok({
     blocks: [], workspaceProviders: [SQL_PROVIDER], workspaceGuides: [SQL_GUIDE],
@@ -122,7 +125,10 @@ function answer(name, args) {
       { details: { workspaceProviders: [SQL_PROVIDER], workspaceGuides: [SQL_GUIDE] } } :
       { hint: "Inspect json.object." }) } } };
   if (name === "flow-project-bootstrap") return { content: [{ type: "text", text: "OK. keys: ok, project, projectDir, created. Use structuredContent for data." }],
-    structuredContent: { ok: true, project: args.project, projectDir: ".", created: true } };
+    structuredContent: { ok: true, project: args.project, projectDir: ".", created: args.project !== "Known", devStarting: args.ui === true,
+      ...(args.project === "Known" ? { configAdded: ["frontends"], warnings: [{ code: "CONFIG_KEPT", message: "The existing configuration was kept for config." }] } : {}),
+      ...(args.ui ? { studioTarget: { sourcePath: `_flow/frontbuilder/svelte/model/${args.project}/src/routes/+page.flow.svelte` } } : {}),
+      next: "Project is ready. Continue with project configuration or code-set." } };
   if (name === "scheduler-list") return { content: [{ type: "text", text: "OK. keys: ok, jobs. Use structuredContent for data." }],
     structuredContent: { ok: true, jobs: [{ name: "daily", project: args.project }] } };
   if (name === "scheduler-apply") return ok({ saved: args.dryRun === false }).result;
@@ -222,7 +228,7 @@ test("help needs no endpoint", async () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /c8o check \[path\.\.\.\]/);
   assert.match(r.out, /2 usage, connection or protocol error/);
-  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.7.0");
+  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.8.0");
 });
 
 test("help lists each local command and its options without an endpoint", async () => {
@@ -804,18 +810,18 @@ test("headers of a host: the file's, C8O_HEADERS over them, on each engine call;
 test("version: the CLI alone without an endpoint, then the engine's; --version is the CLI's", async () => {
   let r = await c8o(["version"], { C8O_URL: "" });
   assert.equal(r.code, 0);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   const before = calls.length;
   r = await c8o(["--version"]);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   assert.equal(calls.length, before, "--version calls nothing");
   r = await c8o(["version"]);
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(r.out.trim().split("\n"), ["0.7.0", "engine convertigo-flow-mcp 9.9.9"]);
+  assert.deepEqual(r.out.trim().split("\n"), ["0.8.0", "engine convertigo-flow-mcp 9.9.9"]);
   assert.equal(last().body.method, "initialize");
   r = await c8o(["version"], { C8O_URL: "http://127.0.0.1:9/flow" });
   assert.equal(r.code, 2);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   assert.match(r.err, /Cannot reach the engine/);
 });
 
@@ -929,6 +935,47 @@ test("options before the command, --name=value, and the folder of a new project 
   r = await c8o(["blocks", "--project="], {}, ws);
   assert.equal(r.code, 2);
   assert.match(r.err, /--project needs a value/);
+});
+
+test("guide: the closing lines name the command that gives a contract; the text of the guide is kept", async () => {
+  const lines = readFileSync(join(dirname(C8O), "../_flow/lib/mcp.js"), "utf8");
+  for (const line of ["(contract: `flow-block-get`).", "(contract: `code-get` with `contractBlocks`)."])
+    assert.ok(lines.includes(line), "the server still writes: " + line);
+  const r = await c8o(["guide", "closing"]);
+  assert.equal(r.out.trim(), "# Closing\nCall `flow-block-get` first.\nRelated blocks: `http.get` (contract: `c8o block <name>`)." +
+    "\nRelated components: `Text` (contract: `c8o block <Name>`).");
+});
+
+test("create: the files to write from the agent's folder, and the next commands; nothing of the MCP's words", async () => {
+  const ws = workspace();
+  let start = calls.length, r = await c8o(["create", "Demo"], {}, ws);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(calls[start].body.params, { name: "flow-project-bootstrap", arguments: { project: "Demo", ui: true } });
+  assert.match(r.out, /^Demo: created in Demo, its viewer is starting\.$/m);
+  assert.match(r.out, /^  Demo\/_flow\/frontbuilder\/svelte\/model\/Demo\/src\/routes\/\+page\.flow\.svelte /m);
+  assert.match(r.out, /^  Demo\/_flow\/flows\/<Flow>\.flow\.js$/m);
+  assert.match(r.out, /^  c8o guide example /m);
+  assert.match(r.out, /^  c8o sync --project Demo /m);
+  assert.match(r.out, /^  c8o run <Flow> key=value --project Demo  then c8o view --project Demo,/m, "each command works from any folder");
+  assert.doesNotMatch(r.out, /code-set|revision|studioTarget/);
+  start = calls.length;
+  r = await c8o(["create", "Demo", "--no-page"], {}, ws);
+  assert.equal(calls[start].body.params.arguments.ui, false);
+  assert.doesNotMatch(r.out, /home page|c8o view/);
+  r = await c8o(["create", "Elsewhere"], {}, ws);
+  assert.match(r.out, /not under this folder/);
+  assert.match(r.out, /^  <its folder>\/_flow\/flows\/<Flow>\.flow\.js$/m, "no path that would be of another project");
+  assert.match(r.out, /^  c8o sync --project Elsewhere /m);
+  r = await c8o(["create", "Demo"], {}, join(ws, "Demo"));
+  assert.match(r.out, /^  _flow\/flows\/<Flow>\.flow\.js$/m);
+  assert.match(r.out, /^  c8o sync  validates/m, "in the folder of the project, no option");
+  r = await c8o(["create", "Known"], {}, ws);
+  assert.match(r.out, /^Known: exists already, its files are kept; added to its _flow\/engine\.yaml: frontends\.$/m);
+  assert.match(r.out, /^warning: The existing configuration was kept for config\.$/m);
+  r = await c8o(["create", "Demo", "--json"], {}, ws);
+  assert.equal(JSON.parse(r.out).structuredContent.projectDir, ".", "--json: the engine's answer");
+  r = await c8o(["create"], {}, ws);
+  assert.equal(r.code, 2);
 });
 
 test("run: the option, then the project of the working directory, then C8O_PROJECT", async () => {

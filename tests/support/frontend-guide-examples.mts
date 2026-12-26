@@ -9,16 +9,50 @@ import { pathToFileURL } from "node:url";
 
 const provider = process.env.FLOW_FRONTBUILDER_RESOURCE_ROOT!;
 const guides = process.env.FLOW_GUIDE_TEST_ROOT || resolve(import.meta.dirname, "../../_flow/resources/guide");
-const { layoutPageFixture } = await import(pathToFileURL(resolve(provider, "src-builder/generatedLayoutFixture.ts")).href);
+const { layoutPageFixture: mountPage } = await import(pathToFileURL(resolve(provider, "src-builder/generatedLayoutFixture.ts")).href);
 const { describeDocument, loadDocument } = await import(pathToFileURL(resolve(provider, "src-builder/frontDocument.ts")).href);
 const { generateSvelteProject } = await import(pathToFileURL(resolve(provider, "src-builder/generateSvelteProject.ts")).href);
-const { compile } = createRequire(resolve(provider, "package.json"))("svelte/compiler");
+const { compile, parse } = createRequire(resolve(provider, "package.json"))("svelte/compiler");
 const engine = process.env.FLOW_ENGINE_RESOURCE_ROOT!;
 const entity = ["lib_flow_entity", "c8oprj-lib-flow-entity"]
   .map(name => resolve(import.meta.dirname, "../../..", name))
   .find(path => existsSync(path));
 const blankLayout = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="root"><Structure><PageContent $$id="content" /></Structure></FlowComponent>';
 const blankPage = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="home"><Structure><Text $$id="homeText" text="Home" /></Structure></FlowComponent>';
+
+// The engine refuses a property the widget does not have when the page is saved (blocks/frontend/svelte/source.block.js);
+// the provider alone mounts it without a word. Every page mounted here is held to that rule.
+function unknownProperties(doc: any, source: string) {
+  const widgets = new Map((describeDocument(doc).palette as Array<Record<string, any>>).filter(item => item.tag && item.properties)
+    .map(item => [String(item.tag), Object.keys(item.properties)]));
+  const unknown: string[] = [];
+  const visit = (node: any) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const accepted = node.type === "Component" ? widgets.get(node.name) : undefined;
+    if (accepted) for (const attribute of node.attributes) {
+      const name = String(attribute.name || "");
+      if (name && name !== "id" && !name.startsWith("$$") && !accepted.includes(name)) unknown.push(`<${node.name}> ${name}`);
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(parse(source, { modern: true }).fragment);
+  return { unknown, widgets };
+}
+
+async function layoutPageFixture(t: any, layout: string, page: string, ...rest: any[]) {
+  const f = await mountPage(t, layout, page, ...rest);
+  for (const source of [layout, page]) assert.deepEqual(unknownProperties(f.doc, source).unknown, []);
+  return f;
+}
+
+test("a property the widget does not have is seen, as the engine refuses it", async t => {
+  const page = '<script module>export const _flow = {sourceVersion: 2};</script><FlowComponent $$id="home"><Structure><Text $$id="t" as="h1" text="Home" /></Structure></FlowComponent>';
+  const { doc } = await mountPage(t, blankLayout, page, {});
+  const { unknown, widgets } = unknownProperties(doc, page);
+  assert.ok(widgets.size > 40, "the widgets of the palette: " + widgets.size);
+  assert.deepEqual(unknown, ["<Text> as"]);
+});
 
 function tableNamed(document: Document, name: string) {
   const table = Array.from(document.querySelectorAll("table"))
@@ -84,6 +118,39 @@ test("the documented login Form compiles with Children, bound State and visible 
   assert.match(page, /<Form[^>]*>[\s\S]*<Children>[\s\S]*bind:value=\{page\.email\}[\s\S]*bind:value=\{page\.password\}/);
   assert.match(page, /<Status[^>]*actionId="loginCall"/);
   assert.deepEqual(f.errors, []);
+});
+
+test("the page of the example guide searches with its Flow, shows the items, the empty list and the refusal", async t => {
+  const page = await example("example", "toolsPage");
+  const flow = /```javascript\n([\s\S]*?)```/.exec(await family("example"))![1];
+  const inputs = Array.from(flow.slice(flow.indexOf("inputs:"), flow.indexOf("function ")).matchAll(/^    (\w+): \{/gm), match => match[1]);
+  const answers = { ".SearchTools": { items: [{ id: 1, name: "Band saw", room: "Wood", free: 2 }], total: 1, free: 1 } } as Record<string, unknown>;
+  const f = await layoutPageFixture(t, blankLayout, page, answers);
+  assert.deepEqual(f.doc.diagnostics, []);
+  assert.equal(f.calls.filter((call: string) => call === ".SearchTools").length, 1, "the page loads the list once");
+  assert.match(f.text(), /Tools found\s*1\s*1 free now/, "the figure and its hint in one text");
+  assert.match(f.text(), /Band saw\s*Wood\s*2/);
+  const pause = () => new Promise(done => f.dom.window.setTimeout(done, 70));
+  const document = f.dom.window.document;
+  const input = document.querySelector("input") as HTMLInputElement;
+  input.value = "drill";
+  input.dispatchEvent(new f.dom.window.Event("input", { bubbles: true }));
+  answers[".SearchTools"] = { items: [], total: 0, free: 0 };
+  (document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+  await pause();
+  assert.deepEqual(Object.keys(f.requests.at(-1).parameters).sort(), inputs.sort(), "the page sends the inputs the Flow declares");
+  assert.equal(f.requests.at(-1).parameters.text, "drill");
+  assert.match(f.text(), /Tools found\s*0\s*0 free now[\s\S]*No tool matches\./);
+  assert.deepEqual(f.errors, []);
+  answers[".SearchTools"] = { error: { code: "TEXT_TOO_LONG", message: "Search with 40 characters at most." } };
+  (document.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+  await pause();
+  assert.match(f.text(), /Search with 40 characters at most\./, "a refusal shows its sentence");
+  assert.match(f.text(), /Tools found\s*0/, "a refusal keeps the page readable: " + f.text());
+  assert.deepEqual(f.errors, ["Flow search:onsubmit stopped at action searchTools: Search with 40 characters at most."]);
+  const down = await layoutPageFixture(t, blankLayout, page, { ".SearchTools": { error: { code: "DOWN", message: "The workshop is closed." } } });
+  assert.match(down.text(), /The workshop is closed\./, "a refusal of the first call is shown");
+  assert.doesNotMatch(down.text(), /No tool matches|Tools found/, "without an answer, the page says nothing of the list");
 });
 
 test("the documented server table sends paging, filter and sort parameters to the Flow", async t => {

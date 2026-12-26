@@ -675,7 +675,8 @@ for agents that work with a shell next to the files and no MCP client. Each
 command is a `tools/call` printed as plain text without the envelope; generic
 commands also read the tool list (core and `tools-more`), cached ten minutes per
 user, endpoint, project and identity, and refreshed on an unknown name.
-`c8o check` and `c8o sync` are `flow-source-sync` (dry run or not): one line per
+`c8o create <Project> [--no-page]` is `flow-project-bootstrap`: the files to write and the next commands, the first
+being `c8o guide example`, a small whole application (0.8.0). `c8o check` and `c8o sync` are `flow-source-sync` (dry run or not): one line per
 file (`valid`, `saved`, `saved, normalized by the engine: read it again`,
 `PENDING` when it changed during the sync, `REFUSED`), a refusal as
 `path:line: severity CODE (block.property): message` with its `fix:`, warnings

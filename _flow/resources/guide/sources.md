@@ -2,6 +2,9 @@
 
 When `tools/list` starts with `flow-source-sync`: edit the project files on disk, then sync them.
 
+A new project: `c8o create <Project>` (`flow-project-bootstrap({ project, ui: true })` without the command), then imitate `flow://guide/example`,
+a Flow with its page and its test.
+
 ## Publish your first public Flow
 
 From the Flow project root, run `mkdir -p _flow/flows` and save this as `_flow/flows/Ping.flow.js`.
@@ -57,8 +60,8 @@ managed by `flow-output-schema` and `flow-schema-reset`.
 
 ## The loop
 
-1. If the project does not exist, create it with `flow-project-bootstrap`: it
-   writes the first files.
+1. If the project does not exist, create it with `c8o create <Project>` or
+   `flow-project-bootstrap({ project, ui: true })`: it writes the first files.
 2. Edit the files.
 3. `flow-source-sync({ project })`. Without `paths` it takes every file
    changed since the last sync, in this order: blocks, browser

@@ -44,7 +44,8 @@ function at(schema, path) {
 	}, schema);
 }
 try {
-	FileUtils.writeStringToFile(new File(target, "c8oProject.yaml"), "convertigo: 8.5.0.m006\n↓EntityPicker [core.Project]:\n  version: 1.0\n  ↓entities [references.ProjectSchemaReference]:\n    projectName: lib_flow_entity\n", "UTF-8");
+	// the references flow-project-bootstrap adds with lib_flow_entity: its blocks compile with them only
+	FileUtils.writeStringToFile(new File(target, "c8oProject.yaml"), "convertigo: 8.5.0.m006\n↓EntityPicker [core.Project]:\n  version: 1.0\n  ↓entities [references.ProjectSchemaReference]:\n    projectName: lib_flow_entity\n  ↓sql [references.ProjectSchemaReference]:\n    projectName: lib_flow_sql\n  ↓data [references.ProjectSchemaReference]:\n    projectName: lib_flow_crud_data\n", "UTF-8");
 	FileUtils.writeStringToFile(new File(target, "_flow/engine.yaml"), definition, "UTF-8");
 	// The published example model of the entities guide.
 	var guide = guideFamily(projectDir, "entities");

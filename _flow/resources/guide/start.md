@@ -15,7 +15,7 @@ Direct SQL and generated CRUD require one.
 | Task | Read |
 | --- | --- |
 | Backend FlowScript syntax, run, promote, schemas | `flow://guide/authoring`; collections and loops: `flow://guide/authoring/collections` |
-| Unclear syntax: two real samples | `flow://guide/samples` |
+| New project | `flow://guide/example` |
 | Project blocks, block contract, defaults, icons | `flow://guide/custom-blocks` |
 | One pure block for backend and frontend | `flow://guide/portable-blocks` |
 | Any persisted business data with roles: add the `lib_flow_entity` project reference | `flow://guide/entities`, then `flow://guide/multipage-entities`. Read `flow://guide/entities/widgets` before writing pages; `flow://guide/entities/widgets/stat` covers dashboards; `flow://guide/entities/widgets/view` covers records. |
