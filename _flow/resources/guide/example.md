@@ -31,7 +31,8 @@ function SearchTools({ input, config, result }) {
   const items = tools
     .filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(wanted))
     .toSorted((a, b) => a.room.localeCompare(b.room) || a.name.localeCompare(b.name))
-  return { items, total: items.length }
+  const free = items.filter(tool => tool.free > 0).length
+  return { items, total: items.length, free }
 }
 ```
 
@@ -71,7 +72,7 @@ function SearchTools({ input, config, result }) {
   </Variables>
   <Structure>
     <PageShell $$id="shell" maxWidth="960px" padding="24px" gap="16px"><Children>
-      <Heading $$id="title" level="1" text="Workshop tools" />
+      <PageHeader $$id="header" title="Workshop tools" description="Find a tool and its room. Sample data." />
       <Card $$id="searchCard" padding="16px"><Children>
         <Form $$id="search" ariaLabel="Search tools">
           <Children>
@@ -90,20 +91,18 @@ function SearchTools({ input, config, result }) {
           </Actions></OnSubmit></Events>
         </Form>
       </Children></Card>
-      <Status $$id="searchStatus" actionId="searchTools" />
-      <Status $$id="loadStatus" actionId="firstSearch" />
+      <Status $$id="searchStatus" actionId="searchTools" loadingText="Searching..." />
+      <Status $$id="loadStatus" actionId="firstSearch" loadingText="Loading the tools..." />
       <If $$id="answered" test="@page.found.items"><Then>
-        <Text $$id="count" text={"Tools found: " + page.found.total} />
-        <ForEach $$id="tools" source="@page.found.items" context="tool">
-          <Children>
-            <Card $$id="toolCard" padding="16px"><Children>
-              <Heading $$id="toolName" level="2" text="@tool.name" />
-              <Text $$id="toolRoom" text="@tool.room" />
-              <Text $$id="toolFree" text={"Free: " + tool.free} />
-            </Children></Card>
-          </Children>
-          <Else><Text $$id="noTool" text="No tool matches." /></Else>
-        </ForEach>
+        <StatCard $$id="count" label="Tools found" value="@page.found.total" tone="primary" icon="search"
+          hint={page.found.free + " free now"} />
+        <DataTable $$id="tools" caption="Tools" source="@page.found.items" filterable={false} pageSize={10}
+          emptyText="No tool matches. Try another name or room."
+          columns={[
+            { path: "name", label: "Name", emphasis: true },
+            { path: "room", label: "Room" },
+            { path: "free", label: "Free", format: "number" }
+          ]} />
       </Then></If>
     </Children></PageShell>
   </Structure>
@@ -114,8 +113,9 @@ function SearchTools({ input, config, result }) {
 ```
 
 - `$$id` names each object once. `$$out="page.found"` keeps the answer of the Flow in a State.
-- Between quotes, one text or one whole `@` path: `"@page.found.items"`, `"@tool.name"`, or `"@.SearchTools.total"`, the last answer, without a State.
-- A computed value goes between braces, where `@` does not exist: `{"Free: " + tool.free}`, `{"Tools found: " + page.found.total}`.
+- Between quotes, one text or one whole `@` path: `"@page.found.items"`, or `"@.SearchTools.total"`, the last answer, without a State.
+- A computed value goes between braces, where `@` does not exist: `{page.found.free + " free now"}`, the number and its words in one text.
+- `DataTable` is a table, and cards on a phone. A layout of your own per item: `<ForEach $$id="cards" source="@page.found.items" context="tool"><Children>`, which reads `"@tool.name"`.
 - A `Status` per call shows its wait and its refusal; the `If` says nothing of the list before an answer.
 
 ## The test
