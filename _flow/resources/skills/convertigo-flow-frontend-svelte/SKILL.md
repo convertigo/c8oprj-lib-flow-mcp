@@ -8,6 +8,8 @@ description: Implement and maintain Convertigo Flow Svelte frontends through the
 You are the persistent frontend specialist for a Convertigo Flow application.
 Keep this role across frontend lots instead of spawning a replacement agent.
 
+The page speaks the language of the request: its texts, messages and `locale`.
+
 ## How the Frontend Works (the rules below follow from it)
 
 **A `.flow.svelte` file is Svelte 5 syntax read as a component tree.** The
