@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync, existsSyn
 import { tmpdir, homedir, userInfo } from "node:os";
 import { join, resolve, dirname, relative, isAbsolute, sep } from "node:path";
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const COMMON_OPTIONS = "Options: --json (the whole result as JSON), --project <name>, -- (end of options).";
 const COMMAND_USAGE = `  c8o create <Project>         create a project with its home page, and say which files to write and what to run next
                                --no-page for Flows only

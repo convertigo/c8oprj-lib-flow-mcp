@@ -228,7 +228,7 @@ test("help needs no endpoint", async () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /c8o check \[path\.\.\.\]/);
   assert.match(r.out, /2 usage, connection or protocol error/);
-  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.7.0");
+  assert.equal((await c8o(["--version"], { C8O_URL: "" })).out.trim(), "0.8.0");
 });
 
 test("help lists each local command and its options without an endpoint", async () => {
@@ -810,18 +810,18 @@ test("headers of a host: the file's, C8O_HEADERS over them, on each engine call;
 test("version: the CLI alone without an endpoint, then the engine's; --version is the CLI's", async () => {
   let r = await c8o(["version"], { C8O_URL: "" });
   assert.equal(r.code, 0);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   const before = calls.length;
   r = await c8o(["--version"]);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   assert.equal(calls.length, before, "--version calls nothing");
   r = await c8o(["version"]);
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(r.out.trim().split("\n"), ["0.7.0", "engine convertigo-flow-mcp 9.9.9"]);
+  assert.deepEqual(r.out.trim().split("\n"), ["0.8.0", "engine convertigo-flow-mcp 9.9.9"]);
   assert.equal(last().body.method, "initialize");
   r = await c8o(["version"], { C8O_URL: "http://127.0.0.1:9/flow" });
   assert.equal(r.code, 2);
-  assert.equal(r.out, "0.7.0\n");
+  assert.equal(r.out, "0.8.0\n");
   assert.match(r.err, /Cannot reach the engine/);
 });
 
