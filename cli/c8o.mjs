@@ -708,7 +708,8 @@ function createdLines(sc) {
   out.push(`  ${prefix}_flow/flows/<Flow>.flow.js`);
   out.push("Next:", "  c8o guide example  a small whole application to imitate: a Flow, its page and its test",
     `  c8o sync${at}  validates and saves the files you wrote; a refusal says the line and the fix`,
-    `  c8o run <Flow> key=value${at}  then ${page ? `c8o view${at}, the address of the page` : `c8o call <Flow> key=value${at}, as a client`}`,
+    `  c8o run <Flow> key=value${at}  then ${page ? `c8o view${at}, the page while you work` : `c8o call <Flow> key=value${at}, as a client`}`,
+    ...(page ? [`  c8o frontend-svelte-action actionId=build${at}  before you give the user the address: the one it answers lasts`] : []),
     "Data to keep between calls: c8o guide entities. Open another guide only for what the example does not show.");
   for (const w of sc.warnings || []) out.push("warning: " + (w.message || show(w)));
   return out.join("\n");

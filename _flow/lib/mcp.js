@@ -4227,11 +4227,10 @@
 			var idleMs = Number(policy.noViewerTimeoutMs);
 			if (!isFinite(idleMs) || idleMs <= 0) idleMs = 2 * 60 * 1000;
 			// ds7-A-flow (10/12): an agent proved the page here, then built to hand off a lasting URL and walked the whole
-			// proof again on the build. Either way, one proof.
-			value.handoff = "Put the page URL first in the final answer. This dev URL works only while its server runs " +
-				"(stops after " + (idleMs / 60000) + " min without a viewer). Without a build, prove here and hand off this URL. " +
-				"If you choose to build for a lasting URL, build before any browser proof and prove once, on the built page " +
-				"(the URL the build answers): do not prove on both.";
+			// proof again on the build. 26/12: another agent gave this dev URL, which had stopped when the user opened it.
+			value.handoff = "This dev URL is for your own work: it works only while its server runs (stops after " +
+				(idleMs / 60000) + " min without a viewer). Before you give the user an address, build: frontend-svelte-action " +
+				"actionId=build answers the lasting URL. Prove once, on the built page, not on both, and put its URL first in the final answer.";
 		}
 		return value;
 	}

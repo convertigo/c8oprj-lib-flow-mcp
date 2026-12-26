@@ -104,8 +104,8 @@ cases.forEach(function (item) {
 	var item = cases.filter(function (candidate) { return candidate.action === action; })[0];
 	var compact = answer(action, item.raw);
 	assert(typeof compact.handoff === "string" && /lasting URL/.test(compact.handoff) &&
-		/first URL|page URL/i.test(compact.handoff) && /2 min/.test(compact.handoff) &&
-		/Without a build/.test(compact.handoff) && /prove once/.test(compact.handoff),
+		/first in the final answer/.test(compact.handoff) && /2 min/.test(compact.handoff) &&
+		/Before you give the user an address, build/.test(compact.handoff) && /Prove once/.test(compact.handoff),
 		"The dev response must explain the durable page handoff, a single proof on the build and the viewer lifetime: " + JSON.stringify(compact));
 });
 print("dev-compact-responses OK (" + checks + " checks)");

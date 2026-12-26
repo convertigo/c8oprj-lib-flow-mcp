@@ -20,12 +20,13 @@ Project files are authoritative. Commands: `c8o help`.
 | Theme | `.flow.css` under the same `src/` |
 | Entity model | `_flow/data/model.yaml` |
 
+The page speaks the language of the request.
 The engine writes `_flow/schemas/**`, `c8oProject.yaml` and `_c8oProject/**`:
 never edit them.
 
 ## The loop
 
-1. Read (`rg`, `cat`) and edit the project files.
+1. Read and edit the project files.
 2. `c8o check` validates the changed files and saves nothing; `c8o sync`
    validates and saves them (blocks, model, Flows, then pages). After a model
    change, `c8o sync --gateway` also creates the `EntityGateway` of its pages.
@@ -41,20 +42,20 @@ never edit them.
    A Flow that uses a new block: sync them together; `check` does not see a
    block it has not saved.
 4. `c8o run <Flow> key=value key:=<json>` tests in the engine without a session,
-   with the full result as JSON on stdout and notes on stderr. `c8o call <Flow> k=v`
+   the full result as JSON on stdout, notes on stderr. `c8o call <Flow> k=v`
    calls the Flow as an app client does. Trust its result. Sign in with the app's
    sign-in Flow, use `--as manager` / `--as contributor` for separate sessions,
    and free a licence session with `c8o session end --as <name>`.
    Use `--anonymous` for a public Flow without a session. Skip custom HTTP clients.
-   `c8o session demo` lists a server's demo accounts;
+   `c8o session demo` lists the demo accounts;
    `c8o session demo <account> --as <name>` opens one without its password.
    Never guess passwords, create unrequested accounts or bypass authentication.
    If access fails, stop and report it.
-   `c8o view` prints the viewer URL on its first line (it starts a stopped
-   viewer); open it with Playwright `browser_navigate`, not
-   `mobile_builder_open` (NGX only). To see a page signed in, sign in on the
+   `c8o view` prints the viewer URL on its first line; open it with
+   Playwright `browser_navigate`, not `mobile_builder_open`. To see a page signed in, sign in on the
    app's own sign-in page in the browser with an account the task gives;
    without one, say that the signed-in view was not checked.
+   It stops with the viewer: build before giving the user an address.
 
 Exit code: 0 ok, 1 refused, pending or failed, 2 usage or connection error.
 Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.
@@ -68,9 +69,9 @@ Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.
   for Flow accessibility, `c8o guide authoring/data` for HTTP errors,
   `c8o guide frontend-svelte/loop` for pages.
 - Find blocks with `c8o blocks <word>` or `--namespace <ns>`; a library's
-  blocks enter the catalog once the project references it.
+  blocks appear once the project references it.
 - `c8o marketplace <word>`, `c8o import <entry>` (`c8o help import`):
-  marketplace templates and libraries.
+  templates and libraries.
 - `c8o block <ns.name>`: a block's contract. `c8o tools [word]` lists the
   engine tools, `c8o help <tool>` gives their arguments, and any tool a guide
   names runs as `c8o <tool> key=value` (the project is added).
@@ -78,4 +79,4 @@ Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.
   `flow-entity-model-set`, `frontend-svelte-mutate` or `authoring-mutate`:
   edit the file, then `c8o sync`. `flow-crud-upsert` and
   `flow-fullsync-scaffold` do not exist in this mode.
-- A specification that says "through the MCP" means through `c8o`.
+- "Through the MCP" in a specification means through `c8o`.
