@@ -26,7 +26,7 @@ test('the table guide gives the op of a filter control and an inclusive date ran
 });
 test('the operators of the guide are those of the entity.list contract',{skip:!fs.existsSync(path.join(root,'../lib_flow_entity'))},()=>{
  const block=fs.readFileSync(path.join(root,'../lib_flow_entity/_flow/blocks/entity/list.block.js'),'utf8');
- const documented=block.match(/op: ((?:[a-z]+\|)+[a-z]+)/)[1].split('|');
+ const documented=block.match(/op: ((?:[a-z]+\/)+[a-z]+)/)[1].split('/');
  const lists=read('entities/model/lists');
  assert.deepEqual(documented.filter(op=>!new RegExp('`'+op+'`').test(lists)),[]);
 });
