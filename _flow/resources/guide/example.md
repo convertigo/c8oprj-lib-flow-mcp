@@ -72,20 +72,24 @@ function SearchTools({ input, config, result }) {
   <Structure>
     <PageShell $$id="shell" maxWidth="960px" padding="24px" gap="16px"><Children>
       <Heading $$id="title" level="1" text="Workshop tools" />
-      <Form $$id="search" ariaLabel="Search tools">
-        <Children>
-          <Input $$id="textInput" label="Name" bind:value={page.text} />
-          <Select $$id="roomSelect" label="Room" placeholder="All rooms" bind:value={page.room}
-            options={[{ value: "Wood", label: "Wood" }, { value: "Metal", label: "Metal" }]} />
-          <Button $$id="searchButton" label="Search" type="submit" />
-        </Children>
-        <Events><OnSubmit $$id="submit"><Actions>
-          <CallSequence $$id="searchTools" requestable=".SearchTools" $$out="page.found"><Variables>
-            <Variable name="text" value="@page.text" />
-            <Variable name="room" value="@page.room" />
-          </Variables></CallSequence>
-        </Actions></OnSubmit></Events>
-      </Form>
+      <Card $$id="searchCard" padding="16px"><Children>
+        <Form $$id="search" ariaLabel="Search tools">
+          <Children>
+            <GridLayout $$id="fields" minColumnWidth="220px" gap="12px"><Children>
+              <Input $$id="textInput" label="Name" bind:value={page.text} />
+              <Select $$id="roomSelect" label="Room" placeholder="All rooms" bind:value={page.room}
+                options={[{ value: "Wood", label: "Wood" }, { value: "Metal", label: "Metal" }]} />
+            </Children></GridLayout>
+            <Button $$id="searchButton" label="Search" type="submit" />
+          </Children>
+          <Events><OnSubmit $$id="submit"><Actions>
+            <CallSequence $$id="searchTools" requestable=".SearchTools" $$out="page.found"><Variables>
+              <Variable name="text" value="@page.text" />
+              <Variable name="room" value="@page.room" />
+            </Variables></CallSequence>
+          </Actions></OnSubmit></Events>
+        </Form>
+      </Children></Card>
       <Status $$id="searchStatus" actionId="searchTools" />
       <Status $$id="loadStatus" actionId="firstSearch" />
       <If $$id="answered" test="@page.found.items"><Then>
