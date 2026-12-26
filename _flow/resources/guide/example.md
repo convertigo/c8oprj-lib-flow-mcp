@@ -30,7 +30,7 @@ function SearchTools({ input, config, result }) {
   ]
   const items = tools
     .filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(wanted))
-    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .toSorted((a, b) => a.room.localeCompare(b.room) || a.name.localeCompare(b.name))
   return { items, total: items.length }
 }
 ```
@@ -39,7 +39,16 @@ function SearchTools({ input, config, result }) {
 - An input arrives as text over HTTP: declare its type and its default.
 - A Flow does all the work on the data; the page calls it and shows its result.
 - Constants and lists stand inside the function, under a name that is not a block family (`text`, `list`, `json`, `http`); outside it, only `_flow`, `flow.import` and other functions.
-- A list is filtered, mapped and sorted by one-expression arrows: `toSorted`, never `sort`; other methods in `c8o guide authoring/collections`.
+- A list is filtered, mapped and sorted by arrows of one expression, without index: `toSorted` with its comparator, never `sort`; more in `c8o guide authoring/collections`.
+- Distinct values, for the choices of a `Select`: a loop, without `Set`:
+
+```javascript
+  const rooms = json.array({ itemType: { type: "string" } })
+  for (const tool of tools) {
+    if (!rooms.includes(tool.room)) { rooms.push(tool.room) }
+  }
+```
+
 - An outside service: `http.get({ url })`, its address in `config.*` of `_flow/engine.yaml`, never called by the browser.
 - Data to keep between calls: not a list in the Flow, `c8o guide entities`. Data you made up is called sample data, on the page and in your answer.
 

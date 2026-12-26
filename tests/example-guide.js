@@ -20,13 +20,18 @@ try {
 	assert(valid.ok, "the example compiles: " + JSON.stringify(valid));
 	function run(input) { return api("flowCodeRun", { name: name, code: code, input: input, includeTrace: false }); }
 	var all = run({});
-	assert(all.ok && all.result.total === 3 && all.result.items.map(function (item) { return item.name; }).join() === "Band saw,Bench grinder,Hand drill", "without input, the defaults list everything, sorted: " + JSON.stringify(all));
+	assert(all.ok && all.result.total === 3 && all.result.items.map(function (item) { return item.name; }).join() === "Bench grinder,Band saw,Hand drill", "without input, the defaults list everything, sorted by room then name: " + JSON.stringify(all));
 	var saw = run({ text: " SAW " });
 	assert(saw.ok && saw.result.total === 1 && saw.result.items[0].name === "Band saw", "the search ignores case and spaces: " + JSON.stringify(saw));
 	var metal = run({ room: "Metal" });
 	assert(metal.ok && metal.result.total === 1 && metal.result.items[0].room === "Metal", "the room filters: " + JSON.stringify(metal));
 	var refused = JSON.stringify(run({ text: new Array(42).join("x") }));
 	assert(refused.indexOf("TEXT_TOO_LONG") !== -1, "a text too long is refused by its code: " + refused);
+	// the loop of the distinct values, put in the Flow where the guide says
+	var loop = /```javascript\n(  const rooms = [\s\S]*?)```/.exec(guide)[1];
+	code = code.replace("  const items = tools", function (line) { return loop + line; }).replace("total: items.length }", "total: items.length, rooms }");
+	var rooms = run({});
+	assert(rooms.ok && rooms.result.rooms.join() === "Wood,Metal", "the distinct values: " + JSON.stringify(rooms));
 	print("example-guide OK: " + checks + " checks");
 } finally {
 	files.deleteQuietly(temporary);
