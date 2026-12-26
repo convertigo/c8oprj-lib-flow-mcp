@@ -19,8 +19,8 @@ const _flow = {
 
 function SearchTools({ input, config, result }) {
   // A refusal is a code for the page and a sentence for the user.
-  const text = input.text.trim().toLowerCase()
-  if (text.length > 40) {
+  const wanted = input.text.trim().toLowerCase()
+  if (wanted.length > 40) {
     throw { code: "TEXT_TOO_LONG", message: "Search with 40 characters at most." }
   }
   const tools = [
@@ -29,19 +29,19 @@ function SearchTools({ input, config, result }) {
     { id: 3, name: "Band saw", room: "Wood", free: 2 },
   ]
   const items = tools
-    .filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(text))
+    .filter(tool => (input.room == "" || tool.room == input.room) && tool.name.toLowerCase().includes(wanted))
     .toSorted((a, b) => a.name.localeCompare(b.name))
   return { items, total: items.length }
 }
 ```
 
-- `accessibility: "public"` lets a page or a client call the Flow; without it the Flow is private.
+- `accessibility: "public"`: anyone calls the Flow, without signing in. Only for data everyone may read; private by default, users and rights in `c8o guide entities`.
 - An input arrives as text over HTTP: declare its type and its default.
 - A Flow does all the work on the data; the page calls it and shows its result.
-- Constants and lists stand inside the function; outside it, only `_flow`, `flow.import` and other functions.
+- Constants and lists stand inside the function, under a name that is not a block family (`text`, `list`, `json`, `http`); outside it, only `_flow`, `flow.import` and other functions.
 - A list is filtered, mapped and sorted by one-expression arrows: `toSorted`, never `sort`; other methods in `c8o guide authoring/collections`.
 - An outside service: `http.get({ url })`, its address in `config.*` of `_flow/engine.yaml`, never called by the browser.
-- Data to keep between calls: not a list in the Flow, `c8o guide entities`.
+- Data to keep between calls: not a list in the Flow, `c8o guide entities`. Data you made up is called sample data, on the page and in your answer.
 
 ## The page: `_flow/frontbuilder/svelte/model/<App>/src/routes/+page.flow.svelte`
 
@@ -78,17 +78,20 @@ function SearchTools({ input, config, result }) {
         </Actions></OnSubmit></Events>
       </Form>
       <Status $$id="searchStatus" actionId="searchTools" />
-      <Text $$id="count" text={"Tools found: " + (page.found.total ?? 0)} />
-      <ForEach $$id="tools" source="@page.found.items" context="tool">
-        <Children>
-          <Card $$id="toolCard" padding="16px"><Children>
-            <Heading $$id="toolName" level="2" text="@tool.name" />
-            <Text $$id="toolRoom" text="@tool.room" />
-            <Text $$id="toolFree" text={"Free: " + tool.free} />
-          </Children></Card>
-        </Children>
-        <Else><Text $$id="noTool" text="No tool matches." /></Else>
-      </ForEach>
+      <Status $$id="loadStatus" actionId="firstSearch" />
+      <If $$id="answered" test="@page.found.items"><Then>
+        <Text $$id="count" text={"Tools found: " + page.found.total} />
+        <ForEach $$id="tools" source="@page.found.items" context="tool">
+          <Children>
+            <Card $$id="toolCard" padding="16px"><Children>
+              <Heading $$id="toolName" level="2" text="@tool.name" />
+              <Text $$id="toolRoom" text="@tool.room" />
+              <Text $$id="toolFree" text={"Free: " + tool.free} />
+            </Children></Card>
+          </Children>
+          <Else><Text $$id="noTool" text="No tool matches." /></Else>
+        </ForEach>
+      </Then></If>
     </Children></PageShell>
   </Structure>
   <Events><OnMount $$id="load"><Actions>
@@ -99,8 +102,8 @@ function SearchTools({ input, config, result }) {
 
 - `$$id` names each object once. `$$out="page.found"` keeps the answer of the Flow in a State.
 - Between quotes, one text or one whole `@` path: `"@page.found.items"`, `"@tool.name"`, or `"@.SearchTools.total"`, the last answer, without a State.
-- A computed value goes between braces, where `@` does not exist: `{"Free: " + tool.free}`, `{"Tools found: " + (page.found.total ?? 0)}`.
-- `Status` shows the wait and the refusal of the action `searchTools`.
+- A computed value goes between braces, where `@` does not exist: `{"Free: " + tool.free}`, `{"Tools found: " + page.found.total}`.
+- A `Status` per call shows its wait and its refusal; the `If` says nothing of the list before an answer.
 
 ## The test
 
@@ -111,4 +114,5 @@ c8o view                          # the page's address while you work, to open i
 c8o frontend-svelte-action actionId=build   # for an address to hand over: <server>/convertigo/projects/<Project>/DisplayObjects/mobile/
 ```
 
-A block or a widget you miss: `c8o blocks <word>`, then `c8o block <Name>` for its properties.
+A block you miss: `c8o blocks <word>`, then `c8o block <name>` for its properties; a widget: `c8o block <Widget>`.
+By MCP without the files: `code-set` writes each one, `code-run` runs the Flow, `frontend-svelte-action` `dev.sync` gives the page.

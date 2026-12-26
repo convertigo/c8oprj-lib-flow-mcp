@@ -147,6 +147,9 @@ test("the page of the example guide searches with its Flow, shows the items, the
   assert.match(f.text(), /Search with 40 characters at most\./, "a refusal shows its sentence");
   assert.match(f.text(), /Tools found: 0/, "a refusal keeps the page readable: " + f.text());
   assert.deepEqual(f.errors, ["Flow search:onsubmit stopped at action searchTools: Search with 40 characters at most."]);
+  const down = await layoutPageFixture(t, blankLayout, page, { ".SearchTools": { error: { code: "DOWN", message: "The workshop is closed." } } });
+  assert.match(down.text(), /The workshop is closed\./, "a refusal of the first call is shown");
+  assert.doesNotMatch(down.text(), /No tool matches|Tools found/, "without an answer, the page says nothing of the list");
 });
 
 test("the documented server table sends paging, filter and sort parameters to the Flow", async t => {

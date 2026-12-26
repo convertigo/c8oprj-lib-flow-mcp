@@ -80,7 +80,7 @@ test("the first throw example also shows how to return exact public error fields
   assert.match(firstThrow, /return\s+\{\s*error:\s*\{\s*code:\s*"[^"]+",\s*message:\s*"[^"]+"\s*\}\s*\}/);
 });
 
-test("the CLI skill opens with a sources example that publishes and calls its public Flow", () => {
+test("the CLI skill opens with create and the example, then a sources example that publishes and calls its public Flow", () => {
   const skill = readFileSync(join(__dirname, "../_flow/resources/skills/convertigo-flow-cli/SKILL.md"), "utf8");
   assert.ok(Buffer.byteLength(skill) < 4500, "CLI skill exceeds its byte budget");
   // a new project first: its creation, then the application to imitate (26/12: 14 to 17 requests of reading before the first file)

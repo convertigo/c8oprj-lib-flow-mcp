@@ -696,18 +696,19 @@ function localProjectDir(data, name) {
 // The engine's answer to flow-project-bootstrap speaks of code-set and revisions, for a client without the files. Here
 // the agent writes files: which ones, from its folder, and the commands that come next.
 function createdLines(sc) {
-  const name = sc.project, local = sc.projectDir !== "." || projectOf(process.cwd())?.name === name;
-  const prefix = local && sc.projectDir !== "." ? sc.projectDir + "/" : "";
-  const page = sc.studioTarget?.sourcePath;
-  const out = [sc.created ? `${name}: created${prefix ? " in " + sc.projectDir : ""}${sc.devStarting ? ", its viewer is starting" : ""}.`
-    : `${name}: exists already, its files are kept.`];
-  if (!local) out.push("Its files are not under this folder: find them on the machine of the engine.");
+  const name = sc.project, inside = sc.projectDir === "." && projectOf(process.cwd())?.name === name, away = sc.projectDir === "." && !inside;
+  const prefix = away ? "<its folder>/" : inside ? "" : sc.projectDir + "/";
+  const at = inside ? "" : " --project " + name;  // the commands work from any folder: an agent's shell may come back to its own
+  const page = sc.studioTarget?.sourcePath, added = sc.created ? [] : sc.configAdded || [];
+  const out = [sc.created ? `${name}: created${inside || away ? "" : " in " + sc.projectDir}${sc.devStarting ? ", its viewer is starting" : ""}.`
+    : `${name}: exists already, its files are kept${added.length ? "; added to its _flow/engine.yaml: " + added.join(", ") : ""}.`];
+  if (away) out.push("Its files are not under this folder: find them on the machine of the engine.");
   out.push("Files to write:");
   if (page) out.push(`  ${prefix}${page}  (the home page, there already)`);
   out.push(`  ${prefix}_flow/flows/<Flow>.flow.js`);
   out.push("Next:", "  c8o guide example  a small whole application to imitate: a Flow, its page and its test",
-    `  ${prefix ? "cd " + sc.projectDir + " && " : ""}c8o sync  validates and saves the files you wrote; a refusal says the line and the fix`,
-    `  c8o run <Flow> key=value  then ${page ? "c8o view, the address of the page" : "c8o call <Flow> key=value, as a client"}`,
+    `  c8o sync${at}  validates and saves the files you wrote; a refusal says the line and the fix`,
+    `  c8o run <Flow> key=value${at}  then ${page ? `c8o view${at}, the address of the page` : `c8o call <Flow> key=value${at}, as a client`}`,
     "Data to keep between calls: c8o guide entities. Open another guide only for what the example does not show.");
   for (const w of sc.warnings || []) out.push("warning: " + (w.message || show(w)));
   return out.join("\n");
