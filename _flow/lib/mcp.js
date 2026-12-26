@@ -4220,17 +4220,19 @@
 			plan.runWith = "Run these calls with " + HOST_BROWSER_TOOLS;
 		}
 		if (/(?:^|\.)dev\.(?:open|sync|start)$/.test(action) && value.ok === true && value.openUrl && !value.browserProof) {
-			value.browserProof = "Prove the page on openUrl with " + HOST_BROWSER_TOOLS;
+			value.browserProof = "Work and check the page on openUrl with " + HOST_BROWSER_TOOLS;
 		}
 		if (/(?:^|\.)dev\.(?:open|sync)$/.test(action) && value.ok === true && value.openUrl && !value.handoff) {
 			var policy = value.dev && value.dev.idlePolicy || value.details && value.details.idlePolicy || {};
 			var idleMs = Number(policy.noViewerTimeoutMs);
 			if (!isFinite(idleMs) || idleMs <= 0) idleMs = 2 * 60 * 1000;
-			// ds7-A-flow (10/12): an agent proved the page here, then built to hand off a lasting URL and walked the whole
-			// proof again on the build. 26/12: another agent gave this dev URL, which had stopped when the user opened it.
-			value.handoff = "This dev URL is for your own work: it works only while its server runs (stops after " +
+			// One rule, the same in the skills and the guides: work and check in the preview, build before giving an address,
+			// then one quick check there. ds7-A-flow (10/12): an agent walked its whole proof again on the build. 26/12:
+			// another one gave this dev URL, which had stopped when the user opened it.
+			value.handoff = "This dev URL is a preview for your own work and checks: it works only while its server runs (stops after " +
 				(idleMs / 60000) + " min without a viewer). Before you give the user an address, build: frontend-svelte-action " +
-				"actionId=build answers the lasting URL. Prove once, on the built page, not on both, and put its URL first in the final answer.";
+				"actionId=build answers the lasting URL. Open that URL for one quick last check, without walking the whole proof again, " +
+				"and put it first in the final answer.";
 		}
 		return value;
 	}
@@ -4316,9 +4318,10 @@
 		}
 		if (value.acceptance) {
 			out.next = (out.next ? out.next + " " : "") +
-				"For a browser proof, frontend-svelte-action openBuilt returns the acceptance plan (or build with detail:\"full\"): " +
-				"run its acceptance.calls, which prove that the build renders, then walk its acceptance.paths and each acceptance " +
-				"criterion of the specification that goes through a screen, with " + HOST_BROWSER_TOOLS;
+				"Give this URL to the user after one quick last check: frontend-svelte-action openBuilt returns the acceptance plan " +
+				"(or build with detail:\"full\"), run its acceptance.calls, which prove that the build renders. Its acceptance.paths and each " +
+				"acceptance criterion of the specification that goes through a screen are walked in the preview (dev.sync), " +
+				"here only when they were not, with " + HOST_BROWSER_TOOLS;
 		}
 		return out;
 	}

@@ -10,7 +10,8 @@ inspection calls between its steps:
 ```text
 flow-project-bootstrap(ui:true) -> dev.ensure(wait:false) -> code-get
 -> code-set(reveal:true) -> app.flow.css set if needed
--> dev.sync once -> one browser proof -> dev.open only if no viewer was returned
+-> dev.sync once -> dev.open only if no viewer was returned -> one browser proof
+-> before you give the user an address: build, then one quick check of its URL
 ```
 
 `dev.ensure`, `dev.sync` and `dev.open` are `actionId` values of
@@ -60,11 +61,11 @@ a pending preparation, never an unchanged active viewer.
 6. `flow-app-progress` is optional on the fast path; add `qname` only when a
    real backend Flow is part of the application. Prove the requested visible
    and interactive behavior in the live viewer, including images without 404.
-   Build production only for deployment or an explicit production check;
-   an application handed to users (acceptance criteria, links in e-mails) is
-   a deployment: `frontend-svelte-action({ project, actionId:"build" })`, then
-   check that `<server>/convertigo/projects/<project>/DisplayObjects/mobile/`
-   serves it. Links meant for users use that URL, never the dev viewer.
+   Before you give the user an address (or put a link in an e-mail), build:
+   `frontend-svelte-action({ project, actionId:"build" })`, then open
+   `<server>/convertigo/projects/<project>/DisplayObjects/mobile/` for one
+   quick last check and give that URL, never the dev viewer. Otherwise build
+   only for an explicit production check.
    Never claim a color, layout, timer, navigation or viewer state that was
    not observed.
 

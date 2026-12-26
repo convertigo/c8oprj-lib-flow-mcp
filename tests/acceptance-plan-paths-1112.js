@@ -25,12 +25,12 @@ var plan = { strategy: "safe-playwright-plan", calls: [{ tool: "browser_navigate
 var opened = answer({ project: "Shop", actionId: "openBuilt" }, { ok: true, openUrl: url, acceptance: plan });
 assert(JSON.stringify(opened.acceptance.paths) === JSON.stringify(paths), "openBuilt keeps the paths: " + JSON.stringify(opened.acceptance));
 
-// 2. The compact build says that the plan has paths to walk, with each criterion
+// 2. The compact build asks for one quick last check: the paths and each criterion are walked in the preview
 var built = answer({ project: "Shop", actionId: "build" }, { ok: true, message: "built", openUrl: url, details: { action: "build" }, acceptance: plan });
-assert(/acceptance\.paths/.test(built.next) && /each acceptance criterion/.test(built.next) && !/acceptance\.calls plan \(or build/.test(built.next),
+assert(/acceptance\.paths/.test(built.next) && /each acceptance criterion/.test(built.next) && /one quick last check/.test(built.next) && /walked in the preview/.test(built.next) && !/acceptance\.calls plan \(or build/.test(built.next),
 	"the compact build names the paths to walk: " + built.next);
 
 // 3. Without verifier, the hint asks for the walk of the paths too
 var source = read("_flow/blocks/mcp/tools/call.block.js");
-assert(/walk its paths and each acceptance criterion/.test(source), "the hint without verifier asks for the walk");
+assert(/in the preview.*walk each acceptance criterion/.test(source), "the hint without verifier asks for the walk");
 print("acceptance-plan-paths-1112 OK " + checks + " checks");

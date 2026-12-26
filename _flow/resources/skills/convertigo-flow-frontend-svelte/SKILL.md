@@ -222,6 +222,10 @@ invisible to all of them; a refusal says what to write instead.
   not infer free-text support from its placeholder or empty-state label. Keep
   existing-id versus custom-label resolution in one backend Flow and reject
   empty labels before persistence.
+- Work and check in the preview (the current viewer). Before you give the user
+  an address, build (`frontend-svelte-action` `build`), open the URL it answers
+  for one quick last check, and give that URL: the preview stops with its
+  viewer. Do not walk the whole proof again there.
 - Prove the visible workflow on the current viewer, never in a separate
   browser or through raw CDP. Delegate a multi-step proof (sign-in, a path
   through several pages, a form submitted then a list checked) to one relayed

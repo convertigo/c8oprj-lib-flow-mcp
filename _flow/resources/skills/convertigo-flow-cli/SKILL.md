@@ -52,10 +52,10 @@ never edit them.
    Never guess passwords, create unrequested accounts or bypass authentication.
    If access fails, stop and report it.
    `c8o view` prints the viewer URL on its first line; open it with
-   Playwright `browser_navigate`, not `mobile_builder_open`. To see a page signed in, sign in on the
+   Playwright `browser_navigate`, not `mobile_builder_open`. For a signed-in page, sign in on the
    app's own sign-in page in the browser with an account the task gives;
-   without one, say that the signed-in view was not checked.
-   It stops with the viewer: build before giving the user an address.
+   without one, say the signed-in view was not checked.
+   Work and check there. Before giving an address, build and check its URL once.
 
 Exit code: 0 ok, 1 refused, pending or failed, 2 usage or connection error.
 Chain with `&&`; in a pipe, `set -o pipefail`. `--json` gives the whole result.

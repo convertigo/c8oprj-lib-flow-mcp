@@ -21,7 +21,7 @@ screen. Give these walks as the `paths` and `checks` of the verifier below (or
 of a sub-agent of your host), fix what fails, walk the failed paths again,
 and end the handoff with one line per criterion: criterion, path, what the
 screen showed. A simple page without a specification keeps the single proof.
-Walk on the development database or the demo data, signed in with the test
+Walk in the preview, on the development database or the demo data, signed in with the test
 accounts of the project seed; a path that sends an email or calls an outside
 service uses the development settings; never walk against a production
 connection or with the account of a real person. Use the sign-in page when available. In file mode,
@@ -35,11 +35,13 @@ content. It may defer exhaustive history, offline restoration, responsive
 coverage and polish. It may not stack downstream business steps in one
 scrolling Page.
 
-Execute the safe Playwright plan of `openBuilt` (`acceptance.calls`; `build`
-gives it with `detail:"full"`). For handoff, put the page URL first in your
-final answer: prefer the `openBuilt` URL after a build. A `dev.sync` or
-`dev.open` URL works only while the dev server runs; it stops 2 min after the
-last viewer leaves by default (15 min if no viewer ever connects). Prefer roles, visible text,
+Work and prove in the preview, the `dev.sync` or `dev.open` URL. It works only
+while the dev server runs: it stops 2 min after the last viewer leaves by
+default (15 min if no viewer ever connects). Before you give the user an
+address, build, then make one quick last check on the built page: the safe
+Playwright plan of `openBuilt` (`acceptance.calls`; `build` gives it with
+`detail:"full"`), without walking the whole proof again. Put that URL first in
+your final answer. Prefer roles, visible text,
 images and documented `data-*` attributes; `$$id`s are not DOM ids. On failure, keep each diagnostic on a failed path, and go on while a fix resolves an identified failure; report a blocker when no next step remains, never an exploratory test campaign. Do not infer that a network-backed component works from its
 container size: for maps, confirm one tile image has `naturalWidth > 0`, and
 apply the equivalent resource check to other visualizations.

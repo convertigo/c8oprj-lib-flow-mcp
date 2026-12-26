@@ -78,7 +78,8 @@ managed by `flow-output-schema` and `flow-schema-reset`.
      again before your next edit.
 5. Prove it: `code-run` for a Flow (`c8o run`, or `c8o call` as a client would);
    for a page, `frontend-svelte-action`
-   `dev.sync`, then the browser.
+   `dev.sync`, then the browser. Before you give the user an address, `build`,
+   then one quick check of the URL it answers.
 
 ## Reading the other guides in this mode
 

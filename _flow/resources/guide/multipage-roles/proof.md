@@ -42,12 +42,12 @@ Before declaring the application done, check its delivery too:
 - database password through a symbol reference, never a literal;
 - production build run with `frontend-svelte-action({ project, actionId:"build" })`,
   and `<server>/convertigo/projects/<project>/DisplayObjects/mobile/` serving
-  the application; links meant for users (e-mails, shared URLs) point there,
+  the application, opened for one quick last check; links meant for users (e-mails, shared URLs) point there,
   never to the dev viewer;
 - `flow-app-progress({ project, mode:"hardening" })` without open
   `corsSameOrigin` or `productionBuild` task.
 
-Finally prove the pages with each role through one relayed
+Prove the pages with each role in the preview, before that build, through one relayed
 `subagent-run({profile:"verifier", task, inputs:{project, url, paths, checks, hints}})`:
 `url` is the viewer `openUrl`, one path per role (sign in, open each page, check
 the visible rows and the downloaded file), the demo accounts in `hints`. While

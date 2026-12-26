@@ -93,12 +93,12 @@ Read for the ordered backend and frontend implementation path.
       relayed `subagent-run` with `profile:"verifier"` and the viewer
       `openUrl`, one visual check through `browser-verify` when listed,
       otherwise one screenshot through the Playwright of your host;
-    - production build only for deployment or an explicit production check.
-      An application handed to users (acceptance criteria, links in e-mails,
-      a URL to share) is a deployment: its definition of done runs
-      `frontend-svelte-action({ project, actionId:"build" })`, checks that
-      `<server>/convertigo/projects/<project>/DisplayObjects/mobile/` serves
-      it and points user links there, keeps the demo sign-in off by default
+    - production build before you give the user an address, or for an explicit
+      production check: `frontend-svelte-action({ project, actionId:"build" })`,
+      then one quick last check of
+      `<server>/convertigo/projects/<project>/DisplayObjects/mobile/`, the URL
+      to give. An application handed to users (acceptance criteria, links in
+      e-mails, a URL to share) also points its links there, keeps the demo sign-in off by default
       and `corsOrigin` on its same-origin default.
     For temporal requirements, sample the relevant visible value twice at
     least one second apart. For visual requirements, inspect the rendered

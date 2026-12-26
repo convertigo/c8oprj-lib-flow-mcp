@@ -123,8 +123,8 @@ function SearchTools({ input, config, result }) {
 ```sh
 c8o sync                          # validates and saves both files, REFUSED says the line and the fix
 c8o run SearchTools text=saw      # the result as JSON
-c8o view                          # the page's address while you work, to open in the browser
-c8o frontend-svelte-action actionId=build   # for an address to hand over: <server>/convertigo/projects/<Project>/DisplayObjects/mobile/
+c8o view                          # the preview: work and check the page there, in the browser
+c8o frontend-svelte-action actionId=build   # before you give an address: <server>/convertigo/projects/<Project>/DisplayObjects/mobile/, one quick check there
 ```
 
 A block you miss: `c8o blocks <word>`, then `c8o block <name>` for its properties; a widget: `c8o block <Widget>`.

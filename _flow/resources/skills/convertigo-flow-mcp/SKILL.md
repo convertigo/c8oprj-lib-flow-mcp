@@ -180,7 +180,8 @@ flow-project-bootstrap(ui:true)
 -> code-get(kind:"source")
 -> code-set(sourceFile, revision, code, reveal:true)
 -> frontend-svelte-action(dev.sync)
--> one bounded browser proof when requested or materially useful
+-> one bounded browser proof in the preview when requested or materially useful
+-> frontend-svelte-action(build) and one quick check of its URL before you give the user an address
 ```
 
 Start `dev.ensure(wait:false)` immediately after bootstrap, before `code-get`,
@@ -218,6 +219,12 @@ when the viewer target is ambiguous; do not split one assertion across
 `browser_find` and several evaluations.
 
 ## Browser Proofs
+
+Work and check in the preview (`openUrl` of `dev.sync` or `dev.open`): it stops
+with its viewer. Before you give the user an address, build
+(`frontend-svelte-action` `build`), open the URL it answers for one quick last
+check (the page opens, its data shows), and give that URL. Do not walk the
+whole proof again there.
 
 Keep long Playwright sequences out of your context: each snapshot, click and
 wait stays in it for the rest of the task.
@@ -383,9 +390,9 @@ refusal. If unavailable, describe the friction in the final answer instead of
 writing an agent-local feedback file.
 
 POC completion means the requested business path runs and the representative
-visible behavior is proved. Do not add production builds, exhaustive browser
-matrices, schema adoption or unrelated hardening unless requested. Report
-remaining mocks, unavailable browser control or runtime warnings honestly.
+visible behavior is proved in the preview. Build only to give an address (Browser
+Proofs) or when asked. Do not add exhaustive browser matrices, schema adoption
+or unrelated hardening unless requested. Report remaining mocks, unavailable browser control or runtime warnings honestly.
 
 An application handed to users (acceptance criteria, e-mail links, a URL to
 share) is a delivery. Its definition of done adds the production build

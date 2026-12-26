@@ -157,7 +157,22 @@
  {
   "family": "frontend-svelte",
   "old": "Execute the safe Playwright plan of `openBuilt` (`acceptance.calls`; `build`\ngives it with `detail:\"full\"`).",
-  "new": "Execute the safe Playwright plan of `openBuilt` (`acceptance.calls`; `build`\ngives it with `detail:\"full\"`). For handoff, put the page URL first in your\nfinal answer: prefer the `openBuilt` URL after a build. A `dev.sync` or\n`dev.open` URL works only while the dev server runs; it stops 2 min after the\nlast viewer leaves by default (15 min if no viewer ever connects)."
+  "new": "Work and prove in the preview, the `dev.sync` or `dev.open` URL. It works only\nwhile the dev server runs: it stops 2 min after the last viewer leaves by\ndefault (15 min if no viewer ever connects). Before you give the user an\naddress, build, then make one quick last check on the built page: the safe\nPlaywright plan of `openBuilt` (`acceptance.calls`; `build` gives it with\n`detail:\"full\"`), without walking the whole proof again. Put that URL first in\nyour final answer."
+ },
+ {
+  "family": "frontend-svelte",
+  "old": "-> dev.sync once -> one browser proof -> dev.open only if no viewer was returned",
+  "new": "-> dev.sync once -> dev.open only if no viewer was returned -> one browser proof\n-> before you give the user an address: build, then one quick check of its URL"
+ },
+ {
+  "family": "frontend-svelte",
+  "old": "Build production only for deployment or an explicit production check;\n   an application handed to users (acceptance criteria, links in e-mails) is\n   a deployment: `frontend-svelte-action({ project, actionId:\"build\" })`, then\n   check that `<server>/convertigo/projects/<project>/DisplayObjects/mobile/`\n   serves it. Links meant for users use that URL, never the dev viewer.",
+  "new": "Before you give the user an address (or put a link in an e-mail), build:\n   `frontend-svelte-action({ project, actionId:\"build\" })`, then open\n   `<server>/convertigo/projects/<project>/DisplayObjects/mobile/` for one\n   quick last check and give that URL, never the dev viewer. Otherwise build\n   only for an explicit production check."
+ },
+ {
+  "family": "fullstack-paperboard",
+  "old": "- production build only for deployment or an explicit production check.\n      An application handed to users (acceptance criteria, links in e-mails,\n      a URL to share) is a deployment: its definition of done runs\n      `frontend-svelte-action({ project, actionId:\"build\" })`, checks that\n      `<server>/convertigo/projects/<project>/DisplayObjects/mobile/` serves\n      it and points user links there,",
+  "new": "- production build before you give the user an address, or for an explicit\n      production check: `frontend-svelte-action({ project, actionId:\"build\" })`,\n      then one quick last check of\n      `<server>/convertigo/projects/<project>/DisplayObjects/mobile/`, the URL\n      to give. An application handed to users (acceptance criteria, links in\n      e-mails, a URL to share) also points its links there,"
  },
  {
   "family": "frontend-svelte",
