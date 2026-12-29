@@ -5086,6 +5086,40 @@
 		if (found.length) value.warnings = found.concat(value.warnings || []);
 	}
 
+	// A password input to give a visibility: bit 1 of it masks the input in the logs. An engine 8.4.8 or later does it by
+	// itself for the usual names (password, pwd, token...), left out here. A flag or a date about a password is not one.
+	// The same names as js/authoring_hints.js of lib_ConvertigoMCP.
+	function unmaskedPasswordName(name) {
+		var key = String(name || "").toLowerCase().replace(/[_\-]/g, "").replace(/[\u00e8-\u00eb]/g, "e").replace(/\u00f1/g, "n");
+		return !/password|passphrase|passwd|pwd|secret|token|credential/.test(key) &&
+			/mots?(de)?passe|passwort|kennwort|contrasena|^mdp|mdp\d*$|passcode/.test(key) &&
+			!/oubli|perdu|expir|valid|chang|modif|^date|date$|longueur|regle|vergessen|olvidad|length|forgot|reset|reinit/.test(key) &&
+			!/^(is|has|nb|nombre|avec|sans)(de)?(mot|mdp|pass)/.test(key);
+	}
+
+	function addPasswordInputWarnings(request, value) {
+		if (!value || typeof value !== "object" || value.ok === false || !value.inputDefinitions) return;
+		var args = toolArguments(request) || {};
+		// An omitted visibility keeps the one the native variable already has.
+		function visibilityOf(name, definition) {
+			if (definition.visibility !== undefined) return Number(definition.visibility);
+			try {
+				var project = Packages.com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(String(args.project), true);
+				return Number(projectSequenceByName(project, value.name || args.name).getVariable(name).getVisibility());
+			} catch (_noNativeVariable) {
+				return 0;
+			}
+		}
+		var found = Object.keys(value.inputDefinitions).filter(function (name) {
+			return unmaskedPasswordName(name) && (visibilityOf(name, value.inputDefinitions[name] || {}) & 1) === 0;
+		}).map(function (name) {
+			return { severity: "warning", code: "FLOW_INPUT_PASSWORD_VISIBILITY",
+				message: "The input " + name + " carries a password and has no log mask.",
+				hint: "Mask it: visibility: 15 in the definition of " + name + " in _flow.inputs (Logs=1, Studio=2, Platform=4, XmlFile=8)" };
+		});
+		if (found.length) value.warnings = found.concat(value.warnings || []);
+	}
+
 	function compactFlowCodeWriteToolValue(request, value, ctx) {
 		if (!value || typeof value !== "object" || responseDetail(request) === "full") {
 			return value;
@@ -6174,6 +6208,8 @@
 				name === "code-set" || name === "code-patch" || name === "code-check" ||
 				name === "code-promote" || name === "code-status" || name === "code-discard") {
 			if (/^(flow-)?code-(set|patch|check)$/.test(name)) addEntityEmptyFilterWarnings(request, value);
+			// code-promote too: it is the answer c8o sync shows
+			if (/^(flow-)?code-(set|patch|check|promote)$/.test(name)) addPasswordInputWarnings(request, value);
 			return compactFlowCodeWriteToolValue(request, value, ctx);
 		}
 		if (name === "flow-block-code-set" || name === "flow-block-code-patch") {

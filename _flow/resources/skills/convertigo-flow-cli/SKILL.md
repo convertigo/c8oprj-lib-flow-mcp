@@ -41,12 +41,12 @@ never edit them.
    - `PENDING`: the file changed during the sync; sync it again.
    A Flow that uses a new block: sync them together; `check` does not see a
    block it has not saved.
-4. `c8o run <Flow> key=value key:=<json>` tests in the engine without a session,
-   the full result as JSON on stdout, notes on stderr. `c8o call <Flow> k=v`
+4. `c8o run <Flow> key=value key:=<json>` tests without a session (as an
+   account: `c8o guide authoring/blocks`), JSON on stdout, notes on stderr. `c8o call <Flow> k=v`
    calls the Flow as an app client does. Trust its result. Sign in with the app's
    sign-in Flow, use `--as manager` / `--as contributor` for separate sessions,
    and free a licence session with `c8o session end --as <name>`.
-   Use `--anonymous` for a public Flow without a session. Skip custom HTTP clients.
+   Use `--anonymous` for a public Flow. Skip custom HTTP clients.
    `c8o session demo` lists the demo accounts;
    `c8o session demo <account> --as <name>` opens one without its password.
    Never guess passwords, create unrequested accounts or bypass authentication.

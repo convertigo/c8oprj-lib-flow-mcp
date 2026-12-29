@@ -83,7 +83,8 @@ call only. If login also stores session data such as a role, run the app's login
 `requestable.call` and has no identity selector. There, run login and the operation in one private test Flow.
 
 In file mode, use `c8o call <Flow> k=v`. For each role, call the app's login Flow with
-`--as <name>` and reuse that name for the operation. Use `--anonymous` for a public Flow
-without a session. Trust the displayed result. On the requester, including `c8o call`, an
-application error can arrive in an `error` envelope with HTTP 200. MCP can report a tool error (`isError: true`).
+`--as <name>` and reuse that name for the operation. To run one call as an account:
+`c8o requestable-execute requestable=<Project>.<Flow> authenticatedUser=<user id> variables:='{"key":"value"}'`.
+Use `--anonymous` for a public Flow without a session. Trust the displayed result. On the requester,
+including `c8o call`, an application error can arrive in an `error` envelope with HTTP 200. MCP can report a tool error (`isError: true`).
 Skip custom HTTP clients and test Flows that call the server over HTTP.
